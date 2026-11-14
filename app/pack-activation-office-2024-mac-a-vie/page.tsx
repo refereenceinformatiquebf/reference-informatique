@@ -179,7 +179,7 @@ export default async function MacPackPage() {
 
                 <div className="mt-5">
                   <Button asChild size="lg" className="w-full">
-                    <Link href={orderHref}>Commander maintenant</Link>
+                    <Link href={orderHref}>Acheter maintenant</Link>
                   </Button>
                 </div>
               </div>
@@ -311,7 +311,7 @@ export default async function MacPackPage() {
             </p>
           </div>
           <Button asChild size="lg" className="shrink-0">
-            <Link href={orderHref}>Commander</Link>
+            <Link href={orderHref}>Acheter</Link>
           </Button>
         </div>
       </div>
@@ -322,6 +322,7 @@ export default async function MacPackPage() {
         priceLabel={formatPrice(product.price)}
         value={product.price}
         orderHref={orderHref}
+        buyLabel="Acheter maintenant"
       />
     </div>
   );

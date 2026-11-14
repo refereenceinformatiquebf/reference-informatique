@@ -28,6 +28,7 @@ export function ContactFab({
   priceLabel,
   value,
   orderHref,
+  buyLabel = "Commander maintenant",
 }: {
   productSlug: string;
   productName: string;
@@ -35,6 +36,8 @@ export function ContactFab({
   /** Prix en F CFA, pour le pixel publicitaire. */
   value: number;
   orderHref: string;
+  /** Libellé du bouton qui mène à la commande. */
+  buyLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -84,6 +87,7 @@ export function ContactFab({
           productName={productName}
           priceLabel={priceLabel}
           orderHref={orderHref}
+          buyLabel={buyLabel}
           onClose={() => {
             setOpen(false);
             buttonRef.current?.focus();
@@ -120,6 +124,7 @@ function ContactPanel({
   productName,
   priceLabel,
   orderHref,
+  buyLabel,
   onClose,
   onWhatsapp,
 }: {
@@ -127,6 +132,7 @@ function ContactPanel({
   productName: string;
   priceLabel: string;
   orderHref: string;
+  buyLabel: string;
   onClose: () => void;
   onWhatsapp: (intent: Intent) => void;
 }) {
@@ -162,7 +168,7 @@ function ContactPanel({
       </p>
       <div className="mt-4 flex flex-col gap-2.5">
         <Button asChild size="lg" className="w-full">
-          <Link href={orderHref}>Commander maintenant</Link>
+          <Link href={orderHref}>{buyLabel}</Link>
         </Button>
         <Button
           asChild
