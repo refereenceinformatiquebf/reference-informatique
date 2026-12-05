@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { canonicalPhone } from "@/lib/phone";
 
 export const signInSchema = z.object({
   email: z.email({ error: "Adresse email invalide." }),
@@ -10,7 +11,11 @@ export const signUpSchema = z.object({
     .string()
     .trim()
     .min(2, { error: "Le nom doit contenir au moins 2 caractères." }),
-  phone: z.string().trim().min(8, { error: "Numéro de téléphone invalide." }),
+  phone: z
+    .string()
+    .trim()
+    .min(8, { error: "Numéro de téléphone invalide." })
+    .transform(canonicalPhone),
   email: z.email({ error: "Adresse email invalide." }),
   password: z
     .string()
@@ -51,7 +56,8 @@ export const profileSchema = z.object({
     .max(30)
     .refine((value) => value === "" || value.replace(/\D/g, "").length >= 8, {
       error: "Numéro de téléphone invalide.",
-    }),
+    })
+    .transform(canonicalPhone),
 });
 
 /** Définir (ou changer) son mot de passe une fois connecté. */

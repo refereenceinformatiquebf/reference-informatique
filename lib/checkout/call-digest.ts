@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma/client";
 import { syncSaspayOrder } from "@/lib/payments/saspay-sync";
 import { sendPendingOrdersDigest } from "@/lib/email/send";
 import { getClientEmail } from "@/lib/orders";
+import { displayPhone } from "@/lib/phone";
 import { getAllProducts } from "@/lib/catalog/live";
 import { reminderMessageForOrder } from "./reminder-message";
 import { whatsappLinkTo, SITE } from "@/lib/site";
@@ -68,7 +69,7 @@ export async function sendPendingOrdersReport() {
       return {
         reference: order.id.slice(0, 8).toUpperCase(),
         clientName: order.profile.name,
-        clientPhone: order.profile.phone,
+        clientPhone: displayPhone(order.profile.phone) || null,
         clientCountry: order.profile.country,
         clientEmail: email,
         productName: order.product?.name ?? order.service?.name ?? "—",
@@ -84,6 +85,7 @@ export async function sendPendingOrdersReport() {
                   ? deliveryBySlug.get(order.product.slug)
                   : undefined,
               }),
+              order.profile.country,
             )
           : null,
         adminUrl: `${SITE.url}/admin/commandes/${order.id}`,

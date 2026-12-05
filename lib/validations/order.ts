@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { canonicalPhone } from "@/lib/phone";
 
 /** Informations de livraison d'une clé USB. Obligatoires seulement pour les
  * produits à livraison physique (voir lib/actions/order.ts). */
@@ -13,7 +14,8 @@ export const shippingSchema = z.object({
   phone: z
     .string()
     .trim()
-    .min(8, { error: "Indiquez un numéro joignable (WhatsApp si possible)." }),
+    .min(8, { error: "Indiquez un numéro joignable (WhatsApp si possible)." })
+    .transform(canonicalPhone),
 });
 
 /** Coordonnées de l'acheteur : tout ce qu'il faut pour commander SANS compte.
@@ -47,7 +49,10 @@ export const buyerSchema = z.object({
     // forgée) est rejeté plutôt que stocké sans indicatif de pays connu.
     .refine((value) => value === "" || value.startsWith("+"), {
       error: "Indiquez votre indicatif pays (sélecteur à gauche du numéro).",
-    }),
+    })
+    // Un indicatif retapé par le client en plus de celui du sélecteur
+    // (« +226 +226 70… ») est retiré avant l'enregistrement.
+    .transform(canonicalPhone),
 });
 
 export type BuyerInput = z.infer<typeof buyerSchema>;

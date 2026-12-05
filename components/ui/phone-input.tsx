@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 import {
   AFRICAN_COUNTRIES,
   PHONE_DIAL_CODES,
+  canonicalPhone,
+  parseTypedPhone,
   type AfricanCountry,
 } from "@/lib/phone";
 
@@ -19,7 +21,7 @@ const DIAL_OPTIONS = AFRICAN_COUNTRIES.map((country) => ({
 
 /** Déduit l'indicatif + le numéro local depuis une valeur brute (profil existant, etc.) */
 function splitValue(value: string): { country: AfricanCountry; local: string } {
-  const trimmed = value.trim();
+  const trimmed = canonicalPhone(value);
   if (!trimmed) return { country: "Burkina Faso", local: "" };
   for (const [country, code] of Object.entries(PHONE_DIAL_CODES)) {
     if (code && trimmed.startsWith(code)) {
@@ -89,8 +91,12 @@ export function PhoneInput({
         autoComplete="tel"
         value={local}
         onChange={(event) => {
-          setLocal(event.target.value);
-          emit(country, event.target.value);
+          // Un numéro collé ou retapé avec son indicatif (+226…, 00226…, 226…)
+          // ne doit pas recevoir l'indicatif du sélecteur une seconde fois.
+          const parsed = parseTypedPhone(country, event.target.value);
+          setCountry(parsed.country);
+          setLocal(parsed.local);
+          emit(parsed.country, parsed.local);
         }}
         placeholder={
           placeholder ?? (dialCode ? "70 00 00 00" : "Ex. +33 6 12 34 56 78")

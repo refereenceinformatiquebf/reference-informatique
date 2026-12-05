@@ -16,6 +16,7 @@ import { prisma } from "@/lib/prisma/client";
 import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
 import { ORDER_STATUS_LABELS } from "@/lib/status-labels";
 import { whatsappLinkTo } from "@/lib/site";
+import { displayPhone } from "@/lib/phone";
 import { saveClientNoteAction } from "@/lib/actions/admin/clients";
 import { revokeAccessAction } from "@/lib/actions/admin/access";
 import { GrantAccessForm } from "../../acces/grant-access-form";
@@ -65,6 +66,7 @@ export default async function AdminClientDetailPage({
                   href={whatsappLinkTo(
                     profile.phone,
                     `Bonjour ${profile.name.split(" ")[0]}, `,
+                    profile.country,
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -201,7 +203,10 @@ export default async function AdminClientDetailPage({
             <Facts
               items={[
                 { label: "Email", value: profile.email ?? "—" },
-                { label: "Téléphone", value: profile.phone ?? "—" },
+                {
+                  label: "Téléphone",
+                  value: displayPhone(profile.phone) || "—",
+                },
                 { label: "Achats payés", value: paid.length },
                 {
                   label: "Total dépensé",

@@ -1,4 +1,5 @@
 import type { LegacyPurchase } from "./parse-dump";
+import { displayPhone } from "@/lib/phone";
 
 /** Libellés courts des produits, pour tenir dans un tableau. */
 const SHORT_LABELS: Record<string, string> = {
@@ -36,14 +37,9 @@ export function readPurchases(value: unknown): LegacyPurchase[] {
   });
 }
 
-/** +22670123456 -> « +226 70 12 34 56 » (espaces insécables). */
+/** +22670123456 -> « +226 70 12 34 56 » (espaces insécables), sans indicatif répété. */
 export function formatPhone(phone: string | null) {
-  if (!phone) return "";
-  const match = /^\+226(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(phone);
-  const nbsp = String.fromCharCode(160);
-  return match
-    ? `+226${nbsp}${match[1]}${nbsp}${match[2]}${nbsp}${match[3]}${nbsp}${match[4]}`
-    : phone;
+  return displayPhone(phone);
 }
 
 // Un seul lien WhatsApp « vers un client » pour tout le site (voir lib/site.ts).

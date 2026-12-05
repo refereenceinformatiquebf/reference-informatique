@@ -9,6 +9,7 @@ type LineOrder = Parameters<typeof reminderMessageForOrder>[0] & {
   id: string;
   amount: number;
   createdAt: Date;
+  paidAt: Date | null;
   manual: boolean;
   status: OrderLine["status"];
   channel: OrderLine["channel"];
@@ -18,6 +19,7 @@ type LineOrder = Parameters<typeof reminderMessageForOrder>[0] & {
     name: string;
     email: string | null;
     phone: string | null;
+    country: string | null;
   };
 };
 
@@ -44,6 +46,7 @@ export async function toOrderLines(orders: LineOrder[]): Promise<OrderLine[]> {
                   ? deliveryBySlug.get(order.product.slug)
                   : undefined,
               }),
+              order.profile.country,
             )
           : null;
       return {
@@ -55,6 +58,7 @@ export async function toOrderLines(orders: LineOrder[]): Promise<OrderLine[]> {
         status: order.status,
         channel: order.channel,
         createdAt: order.createdAt,
+        paidAt: order.paidAt,
         manual: order.manual,
         deliveryStatus: order.deliveryStatus,
         whatsappUrl,

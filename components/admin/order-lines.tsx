@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { IconWhatsapp } from "@/components/icons";
+import { AdminAction } from "@/components/admin/admin-action";
 import { StatusBadge } from "@/components/admin/ui";
-import { formatDateTime, formatPrice } from "@/lib/format";
+import { IconWhatsapp } from "@/components/icons";
+import { validateOrderManuallyAction } from "@/lib/actions/admin/orders";
+import { formatPrice, formatShortDateTime } from "@/lib/format";
 import { ORDER_STATUS_LABELS } from "@/lib/status-labels";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +16,7 @@ export type OrderLine = {
   status: keyof typeof ORDER_STATUS_LABELS;
   channel: "BOUTIQUE" | "WHATSAPP";
   createdAt: Date;
+  paidAt: Date | null;
   manual: boolean;
   deliveryStatus: "A_PREPARER" | "EN_LIVRAISON" | "LIVREE" | null;
   /** Relance rapide d'une commande non payée : message complet déjà rédigé. */
@@ -26,23 +29,17 @@ const DELIVERY_LABELS = {
   LIVREE: { label: "Livrée", variant: "success" },
 } as const;
 
-const DOT: Record<string, string> = {
-  warning: "bg-warning-text",
-  success: "bg-success-text",
-  danger: "bg-danger-text",
-  neutral: "bg-ink-faint",
-};
-
-const GRID_FULL =
-  "md:grid-cols-[8rem_minmax(0,1.2fr)_minmax(0,1.6fr)_7.5rem_5rem_6.5rem_6.5rem_2.5rem]";
-const GRID_COMPACT =
-  "md:grid-cols-[8rem_minmax(0,1.2fr)_minmax(0,1.6fr)_7.5rem_6.5rem_2.5rem]";
+const head =
+  "px-2.5 py-3 text-left text-xs font-semibold tracking-wide whitespace-nowrap uppercase sm:px-3";
+const cell = "px-2.5 py-2.5 align-middle whitespace-nowrap sm:px-3";
 
 /**
- * Liste des commandes : UNE ligne par commande, y compris sur téléphone (rien
- * ne passe à la ligne : les textes longs sont coupés par « … »). Toute la
- * ligne ouvre la commande ; seul le bouton WhatsApp, quand la commande n'est
- * pas payée, a sa propre action.
+ * Liste des commandes : UNE ligne par commande, sur téléphone comme sur
+ * ordinateur. Comme dans l'administration d'Expert du Numérique, le tableau se
+ * fait glisser de côté pour voir le statut, la date de commande et de paiement ;
+ * le nom du client reste figé à gauche pour savoir de quelle commande on lit la
+ * suite. Les commandes non payées se relancent sur WhatsApp ou se valident
+ * directement depuis la ligne.
  */
 export function OrderLines({
   rows,
@@ -51,7 +48,7 @@ export function OrderLines({
 }: {
   rows: OrderLine[];
   empty?: string;
-  /** Sans les colonnes Canal et Livraison (tableau de bord). */
+  /** Sans les colonnes Paiement, Canal et Livraison (tableau de bord). */
   compact?: boolean;
 }) {
   if (rows.length === 0) {
@@ -61,132 +58,164 @@ export function OrderLines({
       </p>
     );
   }
-  const grid = compact ? GRID_COMPACT : GRID_FULL;
   return (
     <div className="border-line bg-paper shadow-card overflow-hidden rounded-xl border">
-      <div
-        aria-hidden
-        className={cn(
-          "bg-paper-raised text-ink-faint hidden items-center gap-3 px-4 py-3 text-xs font-semibold tracking-wide uppercase md:grid",
-          grid,
-        )}
-      >
-        <span>Date</span>
-        <span>Client</span>
-        <span>Produit</span>
-        <span className="text-right">Montant</span>
-        {compact ? null : <span>Canal</span>}
-        <span>Statut</span>
-        {compact ? null : <span>Livraison</span>}
-        <span />
-      </div>
-      <ul className="divide-line md:border-line divide-y md:border-t">
-        {rows.map((row) => {
-          const status = ORDER_STATUS_LABELS[row.status];
-          const product = `${row.quantity > 1 ? `${row.quantity} × ` : ""}${row.productName}`;
-          const delivery =
-            row.deliveryStatus && row.status === "PAYE"
-              ? DELIVERY_LABELS[row.deliveryStatus]
-              : null;
-          const whatsapp = row.whatsappUrl ? (
-            <a
-              href={row.whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Relancer ${row.clientName} sur WhatsApp`}
-              title="Relancer sur WhatsApp"
-              className="bg-success-bg text-success-text pointer-events-auto relative z-10 flex size-9 shrink-0 items-center justify-center rounded-full hover:brightness-95 focus-visible:shadow-[var(--focus-halo)] focus-visible:outline-none"
-            >
-              <IconWhatsapp size={18} />
-            </a>
-          ) : null;
-
-          return (
-            <li
-              key={row.id}
-              className="hover:bg-paper-raised/60 relative transition-colors"
-            >
-              <Link
-                href={`/admin/commandes/${row.id}`}
-                aria-label={`Commande de ${row.clientName} — ${product}`}
-                className="absolute inset-0 z-0 focus-visible:shadow-[inset_var(--focus-halo)] focus-visible:outline-none"
-              />
-
-              {/* Téléphone : point de statut, « client · produit », montant. */}
-              <div className="pointer-events-none flex h-12 items-center gap-2.5 px-3 md:hidden">
-                <span
-                  className={cn(
-                    "size-2.5 shrink-0 rounded-full",
-                    DOT[status.variant],
-                  )}
-                >
-                  <span className="sr-only">{status.label}</span>
-                </span>
-                <p className="flex min-w-0 flex-1 items-baseline gap-1.5 text-sm">
-                  <span className="text-ink max-w-[48%] shrink truncate font-semibold">
-                    {row.clientName}
-                  </span>
-                  <span className="text-ink-faint min-w-0 flex-1 truncate">
-                    {product}
-                  </span>
-                </p>
-                <span className="text-ink tabular shrink-0 text-[0.8125rem] font-semibold">
-                  {formatPrice(row.amount)}
-                </span>
-                {whatsapp}
-              </div>
-
-              {/* Ordinateur : colonnes. */}
-              <div
+      <div className="relative overflow-x-auto overscroll-x-contain">
+        <table className="w-full text-sm">
+          <thead className="bg-paper-raised text-ink-faint">
+            <tr>
+              <th
+                scope="col"
                 className={cn(
-                  "pointer-events-none hidden items-center gap-3 px-4 py-3 text-sm md:grid",
-                  grid,
+                  head,
+                  "bg-paper-raised border-line sticky left-0 z-10 border-r",
                 )}
               >
-                <span className="text-ink-soft truncate text-xs">
-                  {formatDateTime(row.createdAt)}
-                </span>
-                <span
-                  title={row.clientName}
-                  className="text-brand-text truncate font-semibold"
-                >
-                  {row.clientName}
-                </span>
-                <span title={product} className="text-ink truncate">
-                  {product}
-                  {row.manual ? (
-                    <span className="text-ink-faint text-xs"> · équipe</span>
-                  ) : null}
-                </span>
-                <span className="text-ink tabular text-right font-semibold">
-                  {formatPrice(row.amount)}
-                </span>
-                {compact ? null : (
-                  <span className="text-ink-soft text-xs">
-                    {row.channel === "BOUTIQUE" ? "SasPay" : "WhatsApp"}
-                  </span>
-                )}
-                <span>
-                  <StatusBadge label={status.label} variant={status.variant} />
-                </span>
-                {compact ? null : (
-                  <span>
-                    {delivery ? (
-                      <StatusBadge
-                        label={delivery.label}
-                        variant={delivery.variant}
-                      />
-                    ) : (
-                      <span className="text-ink-faint">—</span>
+                Client
+              </th>
+              <th scope="col" className={head}>
+                Statut
+              </th>
+              <th scope="col" className={cn(head, "text-right")}>
+                Montant
+              </th>
+              <th scope="col" className={head}>
+                Produit
+              </th>
+              <th scope="col" className={head}>
+                Date
+              </th>
+              {compact ? null : (
+                <>
+                  <th scope="col" className={head}>
+                    Paiement
+                  </th>
+                  <th scope="col" className={head}>
+                    Livraison
+                  </th>
+                </>
+              )}
+              <th scope="col" className={head}>
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-line divide-y">
+            {rows.map((row) => {
+              const status = ORDER_STATUS_LABELS[row.status];
+              const product = `${row.quantity > 1 ? `${row.quantity} × ` : ""}${row.productName}`;
+              const delivery =
+                row.deliveryStatus && row.status === "PAYE"
+                  ? DELIVERY_LABELS[row.deliveryStatus]
+                  : null;
+              const canValidate =
+                row.status === "EN_ATTENTE" || row.status === "ECHOUE";
+              return (
+                <tr key={row.id} className="group">
+                  <td
+                    className={cn(
+                      cell,
+                      "bg-paper group-hover:bg-paper-raised border-line sticky left-0 z-10 max-w-[6.75rem] border-r sm:max-w-[11rem]",
                     )}
-                  </span>
-                )}
-                <span className="flex justify-end">{whatsapp}</span>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+                  >
+                    <Link
+                      href={`/admin/commandes/${row.id}`}
+                      title={row.clientName}
+                      className="text-brand-text block truncate font-semibold underline-offset-4 hover:underline"
+                    >
+                      {row.clientName}
+                    </Link>
+                  </td>
+                  <td className={cell}>
+                    <StatusBadge
+                      label={status.label}
+                      variant={status.variant}
+                    />
+                  </td>
+                  <td
+                    className={cn(
+                      cell,
+                      "text-ink tabular text-right font-semibold",
+                    )}
+                  >
+                    {formatPrice(row.amount)}
+                  </td>
+                  <td
+                    title={product}
+                    className={cn(cell, "text-ink max-w-[12rem] truncate")}
+                  >
+                    {product}
+                    {row.manual ? (
+                      <span className="text-ink-faint text-xs"> · équipe</span>
+                    ) : row.channel === "WHATSAPP" ? (
+                      <span className="text-ink-faint text-xs">
+                        {" "}
+                        · WhatsApp
+                      </span>
+                    ) : null}
+                  </td>
+                  <td className={cn(cell, "text-ink-soft text-xs")}>
+                    {formatShortDateTime(row.createdAt)}
+                  </td>
+                  {compact ? null : (
+                    <>
+                      <td className={cn(cell, "text-ink-soft text-xs")}>
+                        {row.paidAt ? formatShortDateTime(row.paidAt) : "—"}
+                      </td>
+                      <td className={cell}>
+                        {delivery ? (
+                          <StatusBadge
+                            label={delivery.label}
+                            variant={delivery.variant}
+                          />
+                        ) : (
+                          <span className="text-ink-faint">—</span>
+                        )}
+                      </td>
+                    </>
+                  )}
+                  <td className={cell}>
+                    <div className="flex items-center justify-end gap-2">
+                      {row.whatsappUrl ? (
+                        <a
+                          href={row.whatsappUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Relancer ${row.clientName} sur WhatsApp`}
+                          title="Relancer sur WhatsApp"
+                          className="bg-success-bg text-success-text flex size-9 shrink-0 items-center justify-center rounded-full hover:brightness-95 focus-visible:shadow-[var(--focus-halo)] focus-visible:outline-none"
+                        >
+                          <IconWhatsapp size={18} />
+                        </a>
+                      ) : null}
+                      {canValidate ? (
+                        <AdminAction
+                          action={validateOrderManuallyAction}
+                          hidden={{ orderId: row.id }}
+                          label="Valider"
+                          variant="primary"
+                          confirm={{
+                            title: `Valider le paiement de ${row.clientName} ?`,
+                            description:
+                              "À utiliser quand l'argent est bien arrivé (Mobile Money direct, espèces, WhatsApp). Le client reçoit son accès et un email de confirmation.",
+                            confirmLabel: "Valider le paiement",
+                          }}
+                        />
+                      ) : null}
+                      <Link
+                        href={`/admin/commandes/${row.id}`}
+                        className="text-ink-faint hover:text-brand-text text-xs"
+                      >
+                        Détail →
+                      </Link>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

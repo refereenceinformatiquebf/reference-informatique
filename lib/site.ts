@@ -4,6 +4,8 @@
  * éléments le lit ici, jamais en dur.
  */
 
+import { whatsappDigits } from "@/lib/phone";
+
 const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? "22675789737";
 
 export const SITE = {
@@ -32,14 +34,17 @@ export function whatsappLink(message?: string) {
 /**
  * Lien WhatsApp vers le numéro d'un CLIENT (et non celui de l'entreprise),
  * pour l'administration. Le numéro est nettoyé ; s'il n'a pas d'indicatif
- * pays (8 chiffres), on ajoute celui du Burkina Faso (226) — repli pour les
- * profils créés avant PhoneInput (components/ui/phone-input.tsx), qui
- * garantit désormais un indicatif explicite sur tout nouveau numéro.
+ * pays, on ajoute celui du pays du client (`country`, quand on le connaît),
+ * sinon celui du Burkina Faso (226, pour 8 chiffres). Un indicatif que le client
+ * a retapé en plus de celui du sélecteur (« +226 +226 70… ») n'est jamais
+ * doublé : voir whatsappDigits (lib/phone.ts).
  */
-export function whatsappLinkTo(phone: string, message?: string) {
-  let digits = phone.replace(/\D/g, "");
-  if (digits.startsWith("00")) digits = digits.slice(2);
-  if (digits.length === 8) digits = `226${digits}`;
+export function whatsappLinkTo(
+  phone: string,
+  message?: string,
+  country?: string | null,
+) {
+  const digits = whatsappDigits(phone, country) ?? phone.replace(/\D/g, "");
   const base = `https://wa.me/${digits}`;
   return message ? `${base}?text=${encodeURIComponent(message)}` : base;
 }

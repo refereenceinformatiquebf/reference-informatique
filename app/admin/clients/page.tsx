@@ -26,6 +26,7 @@ import {
 } from "@/lib/legacy/display";
 import { formatDate, formatPrice } from "@/lib/format";
 import { SITE } from "@/lib/site";
+import { displayPhone } from "@/lib/phone";
 
 export const metadata: Metadata = { title: "Clients" };
 export const dynamic = "force-dynamic";
@@ -186,7 +187,7 @@ async function SiteAccounts({ q, page }: { q?: string; page: number }) {
           {
             header: "Téléphone",
             hideOnMobile: true,
-            cell: (client) => client.phone ?? "—",
+            cell: (client) => displayPhone(client.phone) || "—",
           },
           {
             header: "Achats payés",

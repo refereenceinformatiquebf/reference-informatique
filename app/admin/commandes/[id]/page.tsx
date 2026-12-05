@@ -18,6 +18,7 @@ import { formatDateTime, formatPrice, timeAgo } from "@/lib/format";
 import { ORDER_STATUS_LABELS } from "@/lib/status-labels";
 import { whatsappLinkTo } from "@/lib/site";
 import { getClientEmail } from "@/lib/orders";
+import { displayPhone } from "@/lib/phone";
 import { reminderMessageForOrder } from "@/lib/checkout/reminder-message";
 import { buildManualEmailPrefill } from "@/lib/admin/manual-email";
 import { isManualEmailConfigured } from "@/lib/email/manual-fallback";
@@ -195,9 +196,29 @@ export default async function AdminOrderDetailPage({
                 </>
               ) : null}
 
-              {order.status === "ANNULE" ||
-              order.status === "REMBOURSE" ||
-              order.status === "ECHOUE" ? (
+              {order.status === "ECHOUE" ? (
+                <>
+                  <AdminAction
+                    action={validateOrderManuallyAction}
+                    hidden={{ orderId: order.id }}
+                    label="Valider le paiement"
+                    variant="primary"
+                    confirm={{
+                      title: "Valider le paiement à la main",
+                      description:
+                        "À utiliser si le client a pourtant payé (Mobile Money direct, espèces, WhatsApp). Le client reçoit son accès et un email de confirmation.",
+                      confirmLabel: "Valider le paiement",
+                    }}
+                  />
+                  <p className="text-ink-soft basis-full text-sm">
+                    Le paiement en ligne a échoué. Relancez le client sur
+                    WhatsApp ci-dessous, ou validez-le ici s&apos;il a payé
+                    autrement.
+                  </p>
+                </>
+              ) : null}
+
+              {order.status === "ANNULE" || order.status === "REMBOURSE" ? (
                 <p className="text-ink-soft text-sm">
                   Cette commande est clôturée : aucune action n&apos;est
                   possible. Pour la refaire, créez une nouvelle commande.
@@ -218,7 +239,11 @@ export default async function AdminOrderDetailPage({
               <div className="mt-4">
                 {order.profile.phone ? (
                   <a
-                    href={whatsappLinkTo(order.profile.phone, reminderMessage)}
+                    href={whatsappLinkTo(
+                      order.profile.phone,
+                      reminderMessage,
+                      order.profile.country,
+                    )}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="bg-success-text inline-flex min-h-11 items-center rounded-md px-4 text-sm font-medium text-white hover:brightness-110"
@@ -276,6 +301,7 @@ export default async function AdminOrderDetailPage({
                       href={whatsappLinkTo(
                         shippingPhone,
                         `Bonjour ${order.profile.name}, nous préparons la livraison de votre clé USB. Où et quand pouvons-nous vous la remettre ?`,
+                        order.profile.country,
                       )}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -440,7 +466,10 @@ export default async function AdminOrderDetailPage({
                   ),
                 },
                 { label: "Email", value: order.profile.email ?? "—" },
-                { label: "Téléphone", value: order.profile.phone ?? "—" },
+                {
+                  label: "Téléphone",
+                  value: displayPhone(order.profile.phone) || "—",
+                },
                 { label: "Pays", value: order.profile.country ?? "—" },
               ]}
             />
@@ -449,6 +478,7 @@ export default async function AdminOrderDetailPage({
                 href={whatsappLinkTo(
                   order.profile.phone,
                   `Bonjour ${order.profile.name}, `,
+                  order.profile.country,
                 )}
                 target="_blank"
                 rel="noopener noreferrer"

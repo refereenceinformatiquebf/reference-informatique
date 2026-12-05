@@ -188,11 +188,11 @@ describe("coordonnées de l'acheteur", () => {
     const parsed = buyerSchema.parse({
       name: "  Awa Traoré ",
       email: "  awa@gmail.com ",
-      phone: " 70123456 ",
+      phone: " +226 70123456 ",
     });
     assert.equal(parsed.name, "Awa Traoré");
     assert.equal(parsed.email, "awa@gmail.com");
-    assert.equal(parsed.phone, "70123456");
+    assert.equal(parsed.phone, "+226 70123456");
   });
 
   it("refuse un nom vide, un email faux et un numéro trop court", () => {

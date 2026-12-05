@@ -47,6 +47,24 @@ export function formatDateTime(value: Date | string) {
   });
 }
 
+/** « 5 déc., 13:27 » — l'année n'apparaît que si ce n'est pas l'année en cours (tableaux serrés). */
+export function formatShortDateTime(
+  value: Date | string,
+  now: Date = new Date(),
+) {
+  const date = new Date(value);
+  const year = (d: Date) =>
+    d.toLocaleDateString("fr-FR", { year: "numeric", timeZone: SITE_TZ });
+  return date.toLocaleString("fr-FR", {
+    day: "numeric",
+    month: "short",
+    ...(year(date) === year(now) ? {} : { year: "numeric" }),
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: SITE_TZ,
+  });
+}
+
 /** « il y a 5 min », « il y a 3 h », « il y a 2 j ». */
 export function timeAgo(value: Date | string, now: Date = new Date()) {
   const minutes = Math.max(
