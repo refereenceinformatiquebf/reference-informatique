@@ -23,7 +23,7 @@ function refresh(profileId?: string) {
 
 /**
  * Donne l'accès à un produit sans commande (geste commercial, support,
- * client de l'ancien site). Un motif est obligatoire et tout est journalisé.
+ * client de l'ancien site). Le motif est facultatif ; tout est journalisé.
  * La règle d'accès par pays ne s'applique pas ici : c'est l'équipe qui décide,
  * pour un client réel.
  */
@@ -38,8 +38,6 @@ export async function grantAccessAction(
   const profileIdRaw = String(formData.get("profileId") ?? "");
   const slug = String(formData.get("productSlug") ?? "");
   const reason = String(formData.get("reason") ?? "").trim();
-  if (reason.length < 5)
-    return fail("Indiquez un motif (5 caractères minimum).");
 
   let profile = UUID.test(profileIdRaw)
     ? await prisma.profile.findUnique({ where: { id: profileIdRaw } })
@@ -80,8 +78,8 @@ export async function grantAccessAction(
     "access.grant",
     "access",
     `${profile.id}:${row.id}`,
-    `Accès « ${product.name} » donné à ${profile.email ?? profile.name} : ${reason}${createdAccount ? " (compte créé)" : ""}`,
-    { by: actorLabel(admin), reason },
+    `Accès « ${product.name} » donné à ${profile.email ?? profile.name}${reason ? ` : ${reason}` : ""}${createdAccount ? " (compte créé)" : ""}`,
+    { by: actorLabel(admin), ...(reason ? { reason } : {}) },
   );
 
   if (formData.get("notify") === "on") {

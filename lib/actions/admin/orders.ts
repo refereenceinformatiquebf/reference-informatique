@@ -93,8 +93,6 @@ export async function validateOrderManuallyAction(
   const admin = await requireAdmin();
   const orderId = orderIdFrom(formData);
   const reason = reasonFrom(formData);
-  if (reason.length < 5)
-    return fail("Indiquez un motif (5 caractères minimum).");
 
   const order = await prisma.order.findUnique({ where: { id: orderId } });
   if (!order) return fail("Commande introuvable.");
@@ -116,7 +114,7 @@ export async function validateOrderManuallyAction(
     amount: order.amount,
     rawStatus: "validated_by_admin",
     actorLabel: actorLabel(admin),
-    eventMessage: `Paiement validé manuellement : ${reason}`,
+    eventMessage: `Paiement validé manuellement${reason ? ` : ${reason}` : "."}`,
   });
   if (!result.ok) return fail("Validation impossible : commande introuvable.");
 
@@ -125,7 +123,7 @@ export async function validateOrderManuallyAction(
     "order.validate_manual",
     "order",
     order.id,
-    `Validation manuelle : ${reason}`,
+    reason ? `Validation manuelle : ${reason}` : "Validation manuelle",
   );
   refresh(order.id);
   return done("Paiement validé : accès activé, client prévenu.");
@@ -450,14 +448,6 @@ export async function createManualOrderAction(
     };
   }
   const data = parsed.data;
-  if (data.markPaid && data.reason.length < 5) {
-    return {
-      ok: false,
-      message:
-        "Pour une commande déjà payée, indiquez comment elle a été réglée (5 caractères minimum).",
-      errors: { reason: ["Motif obligatoire."] },
-    };
-  }
 
   // Aucun compte à créer d'avance : un client qui n'a jamais commandé reçoit
   // un compte sans mot de passe (il se connecte ensuite avec son seul email).
@@ -527,7 +517,7 @@ export async function createManualOrderAction(
       amount: order.amount,
       rawStatus: "validated_by_admin",
       actorLabel: actorLabel(admin),
-      eventMessage: `Paiement validé à la création : ${data.reason}`,
+      eventMessage: `Paiement validé à la création${data.reason ? ` : ${data.reason}` : "."}`,
     });
   }
 

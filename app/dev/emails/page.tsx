@@ -79,8 +79,10 @@ export default function EmailPreviewPage() {
       <Preview title="Relance : paiement non terminé">
         <PaymentReminderEmail
           clientName="Awa Compaoré"
+          clientEmail="awa@exemple.com"
           productName="Le Chercheur Augmenté"
           amount={6000}
+          delivery="numerique"
           trackUrl="http://localhost:3000/commande/suivi/exemple"
         />
       </Preview>

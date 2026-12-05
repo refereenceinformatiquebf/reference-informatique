@@ -25,11 +25,15 @@ type ProductOption = {
   restricted: boolean;
 };
 
-function Submit() {
+function Submit({ markPaid }: { markPaid: boolean }) {
   const { pending } = useFormStatus();
   return (
     <Button type="submit" disabled={pending}>
-      {pending ? "Création…" : "Créer la commande"}
+      {pending
+        ? "Création…"
+        : markPaid
+          ? "Créer et livrer"
+          : "Créer la commande"}
     </Button>
   );
 }
@@ -155,19 +159,9 @@ export function ManualOrderForm({
         Le paiement a déjà été reçu (valider tout de suite)
       </label>
 
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="reason">
-          {markPaid
-            ? "Comment le paiement a-t-il été reçu ? (obligatoire)"
-            : "Pourquoi cette commande ? (facultatif)"}
-        </Label>
-        <Textarea id="reason" name="reason" rows={2} required={markPaid} />
-        <FieldError message={state?.errors?.reason?.[0]} />
-      </div>
-
       {state && !state.ok ? <FieldError message={state.message} /> : null}
       <div>
-        <Submit />
+        <Submit markPaid={markPaid} />
       </div>
     </Form>
   );

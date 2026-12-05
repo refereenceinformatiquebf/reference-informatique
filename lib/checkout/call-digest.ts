@@ -2,6 +2,9 @@ import "server-only";
 import { prisma } from "@/lib/prisma/client";
 import { syncSaspayOrder } from "@/lib/payments/saspay-sync";
 import { sendPendingOrdersDigest } from "@/lib/email/send";
+import { getClientEmail } from "@/lib/orders";
+import { getAllProducts } from "@/lib/catalog/live";
+import { reminderMessageForOrder } from "./reminder-message";
 import { whatsappLinkTo, SITE } from "@/lib/site";
 import { timeAgo } from "@/lib/format";
 import type { PendingOrderDigestRow } from "@/lib/email/templates/pending-orders-digest";
@@ -55,24 +58,38 @@ export async function sendPendingOrdersReport() {
     toReport.push(order);
   }
 
-  const rows: PendingOrderDigestRow[] = toReport.map((order) => ({
-    reference: order.id.slice(0, 8).toUpperCase(),
-    clientName: order.profile.name,
-    clientPhone: order.profile.phone,
-    clientCountry: order.profile.country,
-    clientEmail: order.profile.email,
-    productName: order.product?.name ?? order.service?.name ?? "—",
-    amount: order.amount,
-    status: order.status === "ECHOUE" ? "ECHOUE" : "EN_ATTENTE",
-    createdAgo: timeAgo(order.createdAt),
-    whatsappUrl: order.profile.phone
-      ? whatsappLinkTo(
-          order.profile.phone,
-          `Bonjour ${order.profile.name.split(" ")[0]}, c'est Référence Informatique au sujet de votre commande.`,
-        )
-      : null,
-    adminUrl: `${SITE.url}/admin/commandes/${order.id}`,
-  }));
+  const deliveryBySlug = new Map(
+    (await getAllProducts()).map((product) => [product.slug, product.delivery]),
+  );
+
+  const rows: PendingOrderDigestRow[] = await Promise.all(
+    toReport.map(async (order) => {
+      const email = await getClientEmail(order.profile);
+      return {
+        reference: order.id.slice(0, 8).toUpperCase(),
+        clientName: order.profile.name,
+        clientPhone: order.profile.phone,
+        clientCountry: order.profile.country,
+        clientEmail: email,
+        productName: order.product?.name ?? order.service?.name ?? "—",
+        amount: order.amount,
+        status: order.status === "ECHOUE" ? "ECHOUE" : "EN_ATTENTE",
+        createdAgo: timeAgo(order.createdAt),
+        whatsappUrl: order.profile.phone
+          ? whatsappLinkTo(
+              order.profile.phone,
+              reminderMessageForOrder(order, {
+                email,
+                delivery: order.product
+                  ? deliveryBySlug.get(order.product.slug)
+                  : undefined,
+              }),
+            )
+          : null,
+        adminUrl: `${SITE.url}/admin/commandes/${order.id}`,
+      };
+    }),
+  );
 
   await sendPendingOrdersDigest(rows);
   if (toReport.length > 0) {

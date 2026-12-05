@@ -17,6 +17,8 @@ import { getProduct } from "@/lib/catalog/live";
 import { formatDateTime, formatPrice, timeAgo } from "@/lib/format";
 import { ORDER_STATUS_LABELS } from "@/lib/status-labels";
 import { whatsappLinkTo } from "@/lib/site";
+import { getClientEmail } from "@/lib/orders";
+import { reminderMessageForOrder } from "@/lib/checkout/reminder-message";
 import { buildManualEmailPrefill } from "@/lib/admin/manual-email";
 import { isManualEmailConfigured } from "@/lib/email/manual-fallback";
 import {
@@ -72,6 +74,13 @@ export default async function AdminOrderDetailPage({
   const pendingLong = pendingSince > 24 * 60 * 60 * 1000;
   const manualPrefill =
     order.status === "PAYE" ? await buildManualEmailPrefill(order.id) : null;
+  const unpaid = order.status === "EN_ATTENTE" || order.status === "ECHOUE";
+  const reminderMessage = unpaid
+    ? reminderMessageForOrder(order, {
+        email: await getClientEmail(order.profile),
+        delivery: catalogProduct?.delivery,
+      })
+    : null;
 
   return (
     <>
@@ -125,8 +134,6 @@ export default async function AdminOrderDetailPage({
                       description:
                         "À utiliser quand l'argent est bien arrivé en dehors du site (Mobile Money direct, espèces, WhatsApp). Le client reçoit son accès et un email de confirmation.",
                       confirmLabel: "Valider le paiement",
-                      reasonLabel: "Comment le paiement a-t-il été reçu ?",
-                      reasonRequired: true,
                     }}
                   />
                   {order.paymentProvider === "SASPAY" ? (
@@ -198,6 +205,34 @@ export default async function AdminOrderDetailPage({
               ) : null}
             </div>
           </Panel>
+
+          {reminderMessage ? (
+            <Panel title="Relancer le client sur WhatsApp">
+              <p className="text-ink-soft mb-3 text-sm">
+                Message complet, déjà rédigé : il s&apos;ouvre dans WhatsApp, il
+                ne reste qu&apos;à l&apos;envoyer.
+              </p>
+              <pre className="border-line bg-paper-raised text-ink rounded-lg border p-3 font-sans text-[0.8125rem] leading-relaxed break-words whitespace-pre-wrap">
+                {reminderMessage}
+              </pre>
+              <div className="mt-4">
+                {order.profile.phone ? (
+                  <a
+                    href={whatsappLinkTo(order.profile.phone, reminderMessage)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="bg-success-text inline-flex min-h-11 items-center rounded-md px-4 text-sm font-medium text-white hover:brightness-110"
+                  >
+                    Relancer sur WhatsApp
+                  </a>
+                ) : (
+                  <p className="text-ink-soft text-sm">
+                    Ce client n&apos;a pas de numéro WhatsApp enregistré.
+                  </p>
+                )}
+              </div>
+            </Panel>
+          ) : null}
 
           {physical ? (
             <Panel

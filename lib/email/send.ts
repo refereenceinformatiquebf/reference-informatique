@@ -256,6 +256,8 @@ export async function sendPaymentReminder(params: {
   orderId: string;
   trackUrl: string;
   licence?: boolean;
+  /** Mode de remise du produit : dit au client ce qu'il reçoit après paiement. */
+  delivery?: DeliveryMode;
   /** Date de la commande (message d'assistance du pack). */
   orderedAt?: Date | null;
 }) {
@@ -265,6 +267,7 @@ export async function sendPaymentReminder(params: {
     subject: `Votre commande vous attend — ${productName}`,
     react: PaymentReminderEmail({
       ...params,
+      clientEmail: params.to,
       productName,
       orderedOn: params.orderedAt ? formatDate(params.orderedAt) : undefined,
     }),

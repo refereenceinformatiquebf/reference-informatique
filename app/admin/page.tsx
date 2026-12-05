@@ -1,24 +1,20 @@
 import type { Metadata } from "next";
-import {
-  AdminHeader,
-  Kpi,
-  Panel,
-  ResponsiveTable,
-  RowLink,
-  StatusBadge,
-} from "@/components/admin/ui";
-import { AdminAction } from "@/components/admin/admin-action";
+import { AdminHeader, Kpi, Panel, RowLink } from "@/components/admin/ui";
+import { OrderLines } from "@/components/admin/order-lines";
 import { RevenueChart } from "@/components/admin/revenue-chart";
+import { toOrderLines } from "@/lib/admin/order-lines";
 import { getDashboard } from "@/lib/admin/stats";
-import { verifySaspayOrderAction } from "@/lib/actions/admin/orders";
 import { formatDateTime, formatPrice, timeAgo } from "@/lib/format";
-import { ORDER_STATUS_LABELS } from "@/lib/status-labels";
 
 export const metadata: Metadata = { title: "Tableau de bord" };
 export const dynamic = "force-dynamic";
 
 export default async function AdminDashboardPage() {
   const d = await getDashboard();
+  const [latestLines, pendingLines] = await Promise.all([
+    toOrderLines(d.latestOrders),
+    toOrderLines(d.pendingOver1h),
+  ]);
   const todo =
     d.delivery.toPrepare +
     d.delivery.enRoute +
@@ -112,82 +108,18 @@ export default async function AdminDashboardPage() {
           title="Dernières commandes"
           actions={<RowLink href="/admin/commandes">Tout voir</RowLink>}
         >
-          <ResponsiveTable
-            rows={d.latestOrders}
-            rowKey={(order) => order.id}
+          <OrderLines
+            rows={latestLines}
+            compact
             empty="Aucune commande pour le moment."
-            columns={[
-              {
-                header: "Client",
-                cell: (order) => (
-                  <RowLink href={`/admin/commandes/${order.id}`}>
-                    {order.profile.name}
-                  </RowLink>
-                ),
-              },
-              {
-                header: "Produit",
-                hideOnMobile: true,
-                cell: (order) => order.product?.name ?? "—",
-              },
-              {
-                header: "Statut",
-                cell: (order) => {
-                  const status = ORDER_STATUS_LABELS[order.status];
-                  return (
-                    <StatusBadge
-                      label={status.label}
-                      variant={status.variant}
-                    />
-                  );
-                },
-              },
-              {
-                header: "Montant",
-                right: true,
-                cell: (order) => formatPrice(order.amount),
-              },
-            ]}
           />
         </Panel>
 
         <Panel title="Paiements en ligne en attente depuis plus d'une heure">
-          <ResponsiveTable
-            rows={d.pendingOver1h}
-            rowKey={(order) => order.id}
+          <OrderLines
+            rows={pendingLines}
+            compact
             empty="Aucun paiement en attente prolongée."
-            columns={[
-              {
-                header: "Client",
-                cell: (order) => (
-                  <RowLink href={`/admin/commandes/${order.id}`}>
-                    {order.profile.name}
-                  </RowLink>
-                ),
-              },
-              {
-                header: "Produit",
-                hideOnMobile: true,
-                cell: (order) => order.product?.name ?? "—",
-              },
-              { header: "Créée", cell: (order) => timeAgo(order.createdAt) },
-              {
-                header: "Montant",
-                right: true,
-                cell: (order) => formatPrice(order.amount),
-              },
-              {
-                header: "Action",
-                right: true,
-                cell: (order) => (
-                  <AdminAction
-                    action={verifySaspayOrderAction}
-                    hidden={{ orderId: order.id }}
-                    label="Vérifier maintenant"
-                  />
-                ),
-              },
-            ]}
           />
         </Panel>
       </div>

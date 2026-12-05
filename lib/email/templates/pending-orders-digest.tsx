@@ -28,6 +28,16 @@ const rowBox = {
   marginBottom: 12,
 };
 
+const whatsappButton = {
+  display: "inline-block",
+  backgroundColor: "#15803d",
+  color: "#ffffff",
+  fontWeight: 700,
+  textDecoration: "none",
+  borderRadius: 8,
+  padding: "9px 14px",
+};
+
 /** Rapport 9h/13h/19h des commandes non finalisées (voir lib/checkout/call-digest.ts) — relance manuelle par téléphone/WhatsApp. */
 export function PendingOrdersDigestEmail({
   rows,
@@ -54,8 +64,10 @@ export function PendingOrdersDigestEmail({
       heading={`${rows.length} commande${rows.length > 1 ? "s" : ""} en attente à relancer`}
     >
       <Text style={emailTextStyle}>
-        Ces commandes n&apos;ont pas encore été payées — un appel ou un message
-        WhatsApp peut suffire à conclure la vente.
+        Ces commandes n&apos;ont pas encore été payées. Un clic sur « Relancer
+        sur WhatsApp » ouvre la conversation avec le message complet déjà rédigé
+        : le nom du client, son produit, le lien pour finaliser le paiement et
+        l&apos;adresse mail où il recevra son achat.
       </Text>
       {rows.map((r) => (
         <div key={r.reference} style={rowBox}>
@@ -88,15 +100,16 @@ export function PendingOrdersDigestEmail({
           <Text style={{ ...emailTextStyle, margin: 0, fontSize: 13 }}>
             {r.whatsappUrl ? (
               <>
-                <Link
-                  href={r.whatsappUrl}
-                  style={{ color: EMAIL_COLORS.brand, fontWeight: 700 }}
-                >
-                  WhatsApp
+                <Link href={r.whatsappUrl} style={whatsappButton}>
+                  Relancer sur WhatsApp
                 </Link>
-                {" · "}
+                {"  "}
               </>
-            ) : null}
+            ) : (
+              <span style={{ color: EMAIL_COLORS.inkSoft }}>
+                Pas de numéro WhatsApp.{" "}
+              </span>
+            )}
             <Link
               href={r.adminUrl}
               style={{ color: EMAIL_COLORS.brand, fontWeight: 700 }}

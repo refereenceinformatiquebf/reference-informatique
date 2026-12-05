@@ -5,27 +5,19 @@ import {
   FilterBar,
   FilterField,
   Pager,
-  ResponsiveTable,
-  RowLink,
-  StatusBadge,
   fieldClass,
   pageCountFor,
   pageParam,
 } from "@/components/admin/ui";
+import { OrderLines } from "@/components/admin/order-lines";
 import { Button } from "@/components/ui/button";
+import { toOrderLines } from "@/lib/admin/order-lines";
 import { listOrders, parseOrderFilters } from "@/lib/admin/orders-query";
 import { getAllProducts } from "@/lib/catalog/live";
-import { formatDateTime, formatPrice } from "@/lib/format";
 import { ORDER_STATUS_LABELS } from "@/lib/status-labels";
 
 export const metadata: Metadata = { title: "Commandes" };
 export const dynamic = "force-dynamic";
-
-const DELIVERY_LABELS = {
-  A_PREPARER: { label: "À préparer", variant: "warning" },
-  EN_LIVRAISON: { label: "En livraison", variant: "neutral" },
-  LIVREE: { label: "Livrée", variant: "success" },
-} as const;
 
 export default async function AdminOrdersPage({
   searchParams,
@@ -37,6 +29,8 @@ export default async function AdminOrdersPage({
     listOrders(filters, page),
     getAllProducts(),
   ]);
+
+  const lines = await toOrderLines(rows);
 
   const exportQuery = new URLSearchParams(
     Object.entries(filters).filter(([, value]) => value) as [string, string][],
@@ -141,88 +135,9 @@ export default async function AdminOrdersPage({
         </FilterField>
       </FilterBar>
 
-      <ResponsiveTable
-        rows={rows}
-        rowKey={(order) => order.id}
+      <OrderLines
+        rows={lines}
         empty="Aucune commande ne correspond à ces filtres."
-        columns={[
-          {
-            header: "Date",
-            hideOnMobile: true,
-            cell: (order) => (
-              <span className="text-ink-soft text-xs">
-                {formatDateTime(order.createdAt)}
-              </span>
-            ),
-          },
-          {
-            header: "Client",
-            cell: (order) => (
-              <div className="min-w-0">
-                <RowLink href={`/admin/commandes/${order.id}`}>
-                  {order.profile.name}
-                </RowLink>
-                <p className="text-ink-faint text-xs">
-                  {order.profile.phone ?? order.profile.email ?? ""}
-                </p>
-              </div>
-            ),
-          },
-          {
-            header: "Produit",
-            cell: (order) => (
-              <span>
-                {order.quantity > 1 ? `${order.quantity} × ` : ""}
-                {order.product?.name ?? "—"}
-                {order.manual ? (
-                  <span className="text-ink-faint block text-xs">
-                    Créée par l&apos;équipe
-                  </span>
-                ) : null}
-              </span>
-            ),
-          },
-          {
-            header: "Montant",
-            right: true,
-            cell: (order) => (
-              <span className="tabular font-semibold">
-                {formatPrice(order.amount)}
-              </span>
-            ),
-          },
-          {
-            header: "Canal",
-            hideOnMobile: true,
-            cell: (order) => (
-              <span className="text-ink-soft text-xs">
-                {order.channel === "BOUTIQUE" ? "SasPay" : "WhatsApp"}
-              </span>
-            ),
-          },
-          {
-            header: "Statut",
-            cell: (order) => {
-              const status = ORDER_STATUS_LABELS[order.status];
-              return (
-                <StatusBadge label={status.label} variant={status.variant} />
-              );
-            },
-          },
-          {
-            header: "Livraison",
-            cell: (order) => {
-              if (!order.deliveryStatus || order.status !== "PAYE") return "—";
-              const delivery = DELIVERY_LABELS[order.deliveryStatus];
-              return (
-                <StatusBadge
-                  label={delivery.label}
-                  variant={delivery.variant}
-                />
-              );
-            },
-          },
-        ]}
       />
 
       <Pager

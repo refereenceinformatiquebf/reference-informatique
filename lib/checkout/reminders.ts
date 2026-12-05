@@ -4,6 +4,7 @@ import { addOrderEvent, getClientEmail } from "@/lib/orders";
 import { sendPaymentReminder } from "@/lib/email/send";
 import { getProduct } from "@/lib/catalog/live";
 import { syncSaspayOrder } from "@/lib/payments/saspay-sync";
+import { usesSupportLine } from "@/lib/support";
 import { trackingUrlFor } from "./access";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -69,6 +70,7 @@ export async function remindOrder(
     if (claimed.count === 0) return "skipped_already_reminded";
   }
 
+  const delivery = (await getProduct(order.product.slug))?.delivery;
   try {
     await sendPaymentReminder({
       to: email,
@@ -78,8 +80,8 @@ export async function remindOrder(
       quantity: order.quantity,
       orderId: order.id,
       trackUrl: await trackingUrlFor(order.id),
-      licence:
-        (await getProduct(order.product.slug))?.delivery === "licence-edn",
+      licence: usesSupportLine(delivery),
+      delivery,
       orderedAt: order.createdAt,
     });
   } catch (error) {
