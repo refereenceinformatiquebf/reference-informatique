@@ -9,6 +9,7 @@ import { describe, it } from "node:test";
 import {
   buildPaymentReminderMessage,
   paymentPageUrl,
+  productPageUrl,
   reminderMessageForOrder,
 } from "../lib/checkout/reminder-message";
 import { SITE } from "../lib/site";
@@ -42,6 +43,37 @@ describe("message de relance de paiement", () => {
       message.includes(
         "Votre pack vous sera envoyé sur votre adresse mail : awa@exemple.com.",
       ),
+    );
+  });
+
+  it("joint la fiche du produit, avant le lien de paiement pour que WhatsApp en tire l'aperçu", () => {
+    const message = buildPaymentReminderMessage({
+      ...base,
+      productUrl: productPageUrl("pack-activation-office-2024-mac-a-vie"),
+    });
+    const fiche = `Voir la fiche du produit : ${SITE.url}/pack-activation-office-2024-mac-a-vie`;
+    assert.ok(message.includes(fiche));
+    assert.ok(
+      message.indexOf(fiche) < message.indexOf("Finaliser le paiement : "),
+    );
+    assert.equal(
+      message.match(/https?:\/\/\S+/)?.[0],
+      `${SITE.url}/pack-activation-office-2024-mac-a-vie`,
+    );
+  });
+
+  it("n'ajoute pas de ligne « fiche » sans lien de fiche", () => {
+    assert.ok(!buildPaymentReminderMessage(base).includes("fiche du produit"));
+  });
+
+  it("adresse de la fiche : courte à la racine pour les packs phares, sinon sous /boutique", () => {
+    assert.equal(
+      productPageUrl("pack-activation-office-2024-mac-a-vie"),
+      `${SITE.url}/pack-activation-office-2024-mac-a-vie`,
+    );
+    assert.equal(
+      productPageUrl("pack-excel"),
+      `${SITE.url}/boutique/pack-excel`,
     );
   });
 
@@ -133,6 +165,19 @@ describe("message de relance d'une commande en base", () => {
     assert.ok(message.includes("awa@exemple.com"));
   });
 
+  it("joint la fiche du produit, en premier lien du message", () => {
+    const message = reminderMessageForOrder(order, {});
+    assert.ok(
+      message.includes(
+        `Voir la fiche du produit : ${SITE.url}/boutique/pack-excel`,
+      ),
+    );
+    assert.equal(
+      message.match(/https?:\/\/\S+/)?.[0],
+      `${SITE.url}/boutique/pack-excel`,
+    );
+  });
+
   it("préfère l'adresse résolue côté compte à celle du profil", () => {
     const message = reminderMessageForOrder(
       { ...order, profile: { ...order.profile, email: null } },
@@ -141,12 +186,18 @@ describe("message de relance d'une commande en base", () => {
     assert.ok(message.includes("compte@exemple.com"));
   });
 
-  it("n'ajoute pas de lien à une commande réglée par WhatsApp ni à un service", () => {
-    assert.ok(
-      !reminderMessageForOrder({ ...order, channel: "WHATSAPP" }, {}).includes(
-        "https://",
-      ),
+  it("sans lien de paiement pour une commande réglée par WhatsApp, mais avec la fiche", () => {
+    const message = reminderMessageForOrder(
+      { ...order, channel: "WHATSAPP" },
+      {},
     );
+    assert.ok(!message.includes("/commande/"));
+    assert.ok(!message.includes("Finaliser le paiement : "));
+    assert.ok(message.includes(`${SITE.url}/boutique/pack-excel`));
+    assert.ok(message.includes("répondez simplement à ce message"));
+  });
+
+  it("n'ajoute aucun lien à un service", () => {
     const service = reminderMessageForOrder(
       { ...order, product: null, service: { name: "Création de site" } },
       {},

@@ -232,6 +232,9 @@ export default async function AdminOrderDetailPage({
               <p className="text-ink-soft mb-3 text-sm">
                 Message complet, déjà rédigé : il s&apos;ouvre dans WhatsApp, il
                 ne reste qu&apos;à l&apos;envoyer.
+                {order.product
+                  ? " Il contient le lien de la fiche du produit : WhatsApp en affiche l'aperçu (affiche et titre) au-dessus du texte."
+                  : ""}
               </p>
               <pre className="border-line bg-paper-raised text-ink rounded-lg border p-3 font-sans text-[0.8125rem] leading-relaxed break-words whitespace-pre-wrap">
                 {reminderMessage}

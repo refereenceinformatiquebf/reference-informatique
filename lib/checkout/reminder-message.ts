@@ -1,3 +1,4 @@
+import { productPath } from "@/lib/catalog/paths";
 import type { DeliveryMode } from "@/lib/catalog/types";
 import { SITE } from "@/lib/site";
 
@@ -11,12 +12,18 @@ import { SITE } from "@/lib/site";
  * produit, jamais le lien personnel de suivi (lib/checkout/access.ts) : ce
  * dernier ouvre une session au nom de l'acheteur et ne doit partir que vers
  * son adresse email, jamais par WhatsApp.
+ *
+ * Le lien de la fiche du produit vient AVANT celui du paiement : WhatsApp
+ * construit sa carte d'aperçu (affiche, titre) à partir du premier lien du
+ * message, et c'est la fiche qui porte l'affiche du produit.
  */
 
 export type ReminderMessageInput = {
   clientName: string;
   productName: string;
   quantity?: number;
+  /** Fiche publique du produit (affiche, description) ; absente (service) : pas de lien. */
+  productUrl?: string | null;
   /** Adresse où le client recevra son achat ; absente : on ne la cite pas. */
   clientEmail?: string | null;
   /** Page de commande du produit ; absente (commande WhatsApp, service) : pas de lien. */
@@ -28,6 +35,11 @@ export type ReminderMessageInput = {
 
 /** Espaces insécables du catalogue -> espaces ordinaires, plus sûrs dans un message. */
 const plain = (text: string) => text.replace(/[  ]/g, " ").trim();
+
+/** Fiche publique d'un produit, à son adresse officielle (courte ou sous /boutique). */
+export function productPageUrl(productSlug: string): string {
+  return `${SITE.url}${productPath(productSlug)}`;
+}
 
 /** Page publique de commande d'un produit (reprend la commande en attente du client). */
 export function paymentPageUrl(productSlug: string): string {
@@ -74,6 +86,9 @@ export function buildPaymentReminderMessage(
     `Nous avons bien reçu votre commande du produit : ${label}.`,
     "",
   ];
+  if (input.productUrl) {
+    lines.push(`Voir la fiche du produit : ${input.productUrl}`, "");
+  }
 
   if (input.status === "ECHOUE") {
     lines.push(
@@ -127,6 +142,7 @@ export function reminderMessageForOrder(
     clientName: order.profile.name,
     productName: order.product?.name ?? order.service?.name ?? "votre commande",
     quantity: order.quantity,
+    productUrl: order.product ? productPageUrl(order.product.slug) : null,
     clientEmail: context.email ?? order.profile.email,
     payUrl:
       payable && order.product ? paymentPageUrl(order.product.slug) : null,
