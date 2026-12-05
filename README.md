@@ -2,7 +2,7 @@
 
 Site de Référence Informatique : services numériques sur mesure (sites web, agents IA, logiciels et automatisation, maintenance) et boutique de formations et de ressources numériques, avec espace client et administration.
 
-Next.js 16 (App Router) · TypeScript · Tailwind CSS v4 · Supabase (auth, base, stockage) · Prisma 7 · SasPay (paiement) · Brevo (emails) · Vercel.
+Next.js 16 (App Router) · TypeScript · Tailwind CSS v4 · Supabase (auth, base, stockage) · Prisma 7 · SasPay (paiement) · Resend (emails) · Vercel.
 
 ## Démarrer
 
@@ -16,7 +16,7 @@ npm run dev              # http://localhost:3000
 
 Vérifications : `npm run typecheck` · `npm run lint` · `npm test` · `npm run build`. Un modèle d'intégration continue GitHub est prêt dans [docs/ci-github-actions.yml](docs/ci-github-actions.yml) : il rejoue ces vérifications à chaque envoi et cherche les clés oubliées dans le code. Il n'est **pas encore actif** : GitHub refuse qu'un jeton sans la portée `workflow` publie un fichier de workflow. Pour l'activer : `gh auth refresh -h github.com -s workflow`, puis copier le fichier vers `.github/workflows/ci.yml` et pousser.
 
-Variables d'environnement : voir [.env.example](.env.example). En production (Vercel) : `SASPAY_SECRET_KEY`, `SASPAY_WEBHOOK_SECRET`, `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `ADMIN_NOTIFICATION_EMAIL`, plus les clés Supabase et les deux adresses de base de données. `CRON_SECRET` (facultative) active les relances automatiques des paiements non terminés. Aucune autre n'est nécessaire.
+Variables d'environnement : voir [.env.example](.env.example). En production (Vercel) : `SASPAY_SECRET_KEY`, `SASPAY_WEBHOOK_SECRET`, `RESEND_API_KEY`, `BREVO_SENDER_EMAIL` (adresse d'expédition, aussi utilisée avec Resend), `ADMIN_NOTIFICATION_EMAIL`, plus les clés Supabase et les deux adresses de base de données. `CRON_SECRET` (facultative) active les relances automatiques des paiements non terminés. Aucune autre n'est nécessaire.
 
 ## Le catalogue : le code d'abord, l'administration ensuite
 
@@ -71,9 +71,11 @@ Aucun compte n'est exigé pour payer (comme sur Expert du Numérique). Le client
 5. **Une clé USB se livre, rien à activer** : aucun accès en ligne n'est créé pour une clé. Le client suit la livraison ; s'il se connecte ensuite, il voit sa commande et des **recommandations** ([lib/catalog/recommendations.ts](lib/catalog/recommendations.ts)).
 6. **Aides** : faute de domaine d'email signalée (« gmial.com »), email masqué à l'écran, relance **unique** d'une commande jamais payée (manuelle depuis l'administration, ou automatique par la tâche planifiée `/api/cron/relances`, 1 fois par jour, **active seulement si la variable `CRON_SECRET` est définie** sur Vercel), correction d'une adresse fausse par l'équipe (l'ancien lien est invalidé).
 
-## Comptes clients : les emails passent par Brevo
+## Comptes clients : les emails passent par Resend
 
-Supabase n'envoie **aucun** email. Inscription, connexion par lien, mot de passe oublié : le serveur demande à Supabase un lien (`auth.admin.generateLink`) et l'envoie lui-même par Brevo, en français, aux couleurs du site ([lib/auth/email-links.ts](lib/auth/email-links.ts), [lib/actions/auth.ts](lib/actions/auth.ts)).
+Tous les emails du site partent par **Resend** ([lib/email/provider.ts](lib/email/provider.ts) choisit le fournisseur : Resend dès que `RESEND_API_KEY` existe, Brevo seulement en repli si cette clé est absente).
+
+Supabase n'envoie **aucun** email. Inscription, connexion par lien, mot de passe oublié : le serveur demande à Supabase un lien (`auth.admin.generateLink`) et l'envoie lui-même par ce fournisseur, en français, aux couleurs du site ([lib/auth/email-links.ts](lib/auth/email-links.ts), [lib/actions/auth.ts](lib/actions/auth.ts)).
 
 - Le client peut se connecter **avec son adresse seule** : il reçoit un lien de connexion, sans mot de passe à retenir. Le mot de passe reste possible.
 - Le lien arrive sur `/auth/confirm`, qui exige un **clic** avant de consommer le jeton : les logiciels de sécurité des messageries qui ouvrent les liens à l'avance ne le grillent pas.
@@ -115,7 +117,7 @@ Tant qu'aucun contenu n'est déposé, la page du produit affiche un message d'at
 | Journal         | Qui a fait quoi, quand (toutes les actions sensibles)                              |
 | Paramètres      | Informations légales et coordonnées affichées sur le site                          |
 | Administrateurs | Ajouter ou retirer un administrateur                                               |
-| État du système | Base, stockage, Brevo, SasPay, derniers webhooks                                   |
+| État du système | Base, stockage, emails (Resend), SasPay, derniers webhooks                         |
 
 Chaque action de l'administration revérifie le rôle côté serveur (`requireAdmin`) : masquer un bouton ne protège rien, c'est le serveur qui décide.
 

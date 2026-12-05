@@ -16,6 +16,10 @@ import {
 } from "@/components/admin/ui";
 import { prisma } from "@/lib/prisma/client";
 import { emailStats24h } from "@/lib/admin/email-stats";
+import {
+  EMAIL_PROVIDER_NAMES,
+  activeEmailProvider,
+} from "@/lib/email/provider";
 import { formatDateTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Emails envoyés" };
@@ -83,6 +87,8 @@ export default async function AdminEmailsPage({
   ]);
   const sent24 = stats.sent;
   const failed24 = stats.failed;
+  const provider = activeEmailProvider();
+  const providerName = provider ? EMAIL_PROVIDER_NAMES[provider] : "Aucun";
 
   return (
     <>
@@ -99,9 +105,13 @@ export default async function AdminEmailsPage({
           href={failed24 > 0 ? "/admin/emails?statut=FAILED" : undefined}
         />
         <Kpi
-          label="Boîte d'envoi Brevo"
-          value="Brevo"
-          hint="Détail de livraison dans votre compte Brevo"
+          label="Fournisseur d'envoi"
+          value={providerName}
+          hint={
+            provider
+              ? `Détail de livraison dans votre compte ${providerName}`
+              : "Aucune clé d'envoi configurée"
+          }
         />
       </div>
 

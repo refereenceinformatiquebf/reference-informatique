@@ -19,9 +19,9 @@ function Submit() {
 }
 
 /**
- * Secours total si Brevo est en panne : tout est déjà prérempli (destinataire, objet, message
- * avec licence/liens déjà connus) — un clic sur « Envoyer maintenant » part réellement, via la
- * boîte mail de secours (MANUAL_SMTP_*), sans passer par Brevo. Le lien d'accès personnel de la
+ * Secours total si l'envoi automatique est en panne : tout est déjà prérempli (destinataire, objet,
+ * message avec licence/liens déjà connus) — un clic sur « Envoyer maintenant » part réellement, via
+ * la boîte mail de secours (MANUAL_SMTP_*), sans passer par Resend ni Brevo. Le lien d'accès personnel de la
  * commande n'apparaît jamais ici : il est ajouté automatiquement côté serveur à l'envoi.
  */
 export function ManualEmailForm({
@@ -53,7 +53,7 @@ export function ManualEmailForm({
         size="sm"
         onClick={() => setOpen(true)}
       >
-        Envoi manuel (secours si Brevo est en panne)
+        Envoi manuel (secours si l&apos;envoi d&apos;emails est en panne)
       </Button>
     );
   }

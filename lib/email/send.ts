@@ -6,6 +6,7 @@ import { SITE } from "@/lib/site";
 import { formatDate } from "@/lib/format";
 import type { DeliveryMode } from "@/lib/catalog/types";
 import { getBrevoClient } from "./client";
+import { activeEmailProvider } from "./provider";
 import { getResendClient } from "./resend-client";
 import { emailSafeProductName } from "./safe-name";
 import { OrderConfirmationEmail } from "./templates/order-confirmation";
@@ -36,6 +37,8 @@ import {
   type PendingOrderDigestRow,
 } from "./templates/pending-orders-digest";
 
+// Adresse d'expédition, la même pour Resend et pour Brevo (repli) ; le nom de la
+// variable date de l'époque Brevo seul.
 const SENDER = {
   name: SITE.name,
   email: process.env.BREVO_SENDER_EMAIL ?? "hello@reference-informatique.com",
@@ -89,15 +92,6 @@ async function writeLog(entry: {
   }
 }
 
-/** Fournisseur actif : Resend (RESEND_API_KEY) en priorité — le compte Brevo
- * de ce site est suspendu pour la catégorie de produits vendue (voir mémoire
- * projet) — sinon Brevo (BREVO_API_KEY) en repli, sinon aucun. */
-function emailProvider(): "resend" | "brevo" | null {
-  if (process.env.RESEND_API_KEY) return "resend";
-  if (process.env.BREVO_API_KEY) return "brevo";
-  return null;
-}
-
 /**
  * Point d'envoi unique. Chaque envoi laisse une trace (table email_log), y
  * compris les échecs, pour que l'équipe voie ce qui n'est pas parti. En
@@ -116,7 +110,7 @@ async function sendEmail(params: {
 }) {
   const recipients = Array.isArray(params.to) ? params.to : [params.to];
   const html = await render(params.react);
-  const provider = emailProvider();
+  const provider = activeEmailProvider();
 
   if (!provider) {
     console.info(
