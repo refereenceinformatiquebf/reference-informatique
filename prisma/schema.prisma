@@ -23,6 +23,9 @@ datasource db {
 enum Role {
   CLIENT
   ADMIN
+  // Mini-administrateur : voit uniquement les commandes à relancer et ses
+  // propres commandes manuelles (espace /assistant, voir lib/auth/access.ts).
+  ASSISTANT
 }
 
 model Profile {
@@ -42,10 +45,13 @@ model Profile {
   internalNote String?  @map("internal_note") @db.Text
   createdAt    DateTime @default(now()) @map("created_at")
 
-  orders        Order[]
+  orders        Order[]          @relation("OrderOwner")
+  // Commandes manuelles créées PAR ce profil (administrateur ou assistant).
+  createdOrders Order[]          @relation("OrderCreatedBy")
   quoteRequests QuoteRequest[]
   access        Access[]
   progress      Progress[]
+  attestations  Attestation[]
 
   @@map("profiles")
 }
@@ -88,6 +94,7 @@ model Product {
   orders       Order[]
   access       Access[]
   testimonials Testimonial[]
+  attestations Attestation[]
 
   @@map("products")
 }
@@ -192,7 +199,7 @@ enum OrderStatus {
 model Order {
   id                String          @id @default(uuid()) @db.Uuid
   profileId         String          @map("profile_id") @db.Uuid
-  profile           Profile         @relation(fields: [profileId], references: [id])
+  profile           Profile         @relation("OrderOwner", fields: [profileId], references: [id])
   productId         String?         @map("product_id") @db.Uuid
   product           Product?        @relation(fields: [productId], references: [id])
   serviceId         String?         @map("service_id") @db.Uuid
@@ -232,6 +239,13 @@ model Order {
   adminDigestSentAt DateTime?       @map("admin_digest_sent_at")
   // Commande créée par l'équipe (client mal localisé, paiement hors site…).
   manual            Boolean         @default(false)
+  // Qui a créé la commande manuelle (administrateur ou assistant) : null pour
+  // toute commande passée par le client lui-même, et avant le 2026-12-09.
+  createdById       String?         @map("created_by_id") @db.Uuid
+  createdBy         Profile?        @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  // Numéro du reçu de paiement (REC-AAAA-NNNNNN), attribué à la première
+  // émission puis jamais modifié (voir lib/receipts/number.ts).
+  receiptNumber     String?         @unique @map("receipt_number")
   internalNote      String?         @map("internal_note") @db.Text
   // Signaux captés côté serveur à la création/mise à jour de la commande (voir
   // lib/actions/order.ts, getOrCreatePendingOrder), pour l'API Conversions Meta
@@ -255,6 +269,7 @@ model Order {
   @@index([paidAt])
   @@index([profileId])
   @@index([productId])
+  @@index([createdById])
   // Contrainte applicative (vérifiée en code, pas en DB) : productId XOR
   // serviceId, jamais les deux ni aucun des deux.
   @@map("orders")
@@ -578,4 +593,44 @@ model SiteSetting {
   updatedBy String?  @map("updated_by")
 
   @@map("site_settings")
+}
+
+enum AttestationStatus {
+  VALIDE
+  REVOQUE
+}
+
+/// Attestation de participation à une formation. Le code public (RI-AAAA-XXXXXX)
+/// ne se devine pas ; la page de vérification n'expose jamais l'e-mail.
+/// Voir lib/attestations/.
+model Attestation {
+  id           String            @id @default(uuid()) @db.Uuid
+  code         String            @unique
+  profileId    String?           @map("profile_id") @db.Uuid
+  profile      Profile?          @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  productId    String?           @map("product_id") @db.Uuid
+  product      Product?          @relation(fields: [productId], references: [id], onDelete: SetNull)
+  fullName     String            @map("full_name")
+  email        String?
+  formation    String
+  duration     String?
+  /// Points abordés pendant la formation (8 au maximum, facultatifs).
+  topics       String[]
+  startDate    DateTime          @map("start_date") @db.Date
+  endDate      DateTime          @map("end_date") @db.Date
+  issuedOn     DateTime          @default(now()) @map("issued_on") @db.Date
+  status       AttestationStatus @default(VALIDE)
+  revokedAt    DateTime?         @map("revoked_at")
+  revokeReason String?           @map("revoke_reason") @db.Text
+  sentAt       DateTime?         @map("sent_at")
+  /// Libellé de l'administrateur qui l'a délivrée.
+  createdBy    String?           @map("created_by")
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+
+  @@index([profileId])
+  @@index([email])
+  @@index([productId])
+  @@index([status, createdAt])
+  @@map("attestations")
 }
