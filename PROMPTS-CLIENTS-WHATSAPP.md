@@ -118,8 +118,8 @@ débordement ni erreur de console.
 
 ## Cases
 
-- [ ] 1 Base de données
-- [ ] 2 Règles pures
+- [x] 1 Base de données (migration prête et validée ; application en production en attente d’accord)
+- [x] 2 Règles pures
 - [ ] 3 Couche de données
 - [ ] 4 E-mails
 - [ ] 5 Reçus
