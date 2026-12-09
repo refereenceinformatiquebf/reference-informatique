@@ -64,6 +64,7 @@ export async function Footer() {
           <FooterLink href="/politique-de-confidentialite">
             Confidentialité
           </FooterLink>
+          <FooterLink href="/verification">Vérifier une attestation</FooterLink>
           {showLegal ? (
             <FooterLink href="/mentions-legales">Mentions légales</FooterLink>
           ) : null}
