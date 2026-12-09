@@ -27,9 +27,9 @@ const EMPTY: AdminCounts = {
 describe("menu d'administration", () => {
   const items = buildAdminNav(EMPTY).flatMap((group) => group.items);
 
-  it("garde les 16 entrées, sans doublon d'adresse", () => {
-    assert.equal(items.length, 16);
-    assert.equal(new Set(items.map((item) => item.href)).size, 16);
+  it("garde les 18 entrées, sans doublon d'adresse", () => {
+    assert.equal(items.length, 18);
+    assert.equal(new Set(items.map((item) => item.href)).size, 18);
     assert.ok(items.every((item) => item.href.startsWith("/admin")));
   });
 

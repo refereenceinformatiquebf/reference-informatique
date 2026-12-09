@@ -23,7 +23,11 @@ export type AdminIconKey =
   | "securite"
   | "etat"
   | "livraison"
-  | "whatsapp";
+  | "whatsapp"
+  | "attestations"
+  | "equipe"
+  | "relances"
+  | "nouvelle";
 
 export type AdminNavItem = {
   href: string;
@@ -76,6 +80,11 @@ export function buildAdminNav(counts: AdminCounts): AdminNavGroup[] {
         },
         { href: "/admin/clients", label: "Clients", icon: "clients" },
         { href: "/admin/acces", label: "Accès", icon: "acces" },
+        {
+          href: "/admin/attestations",
+          label: "Attestations",
+          icon: "attestations",
+        },
         { href: "/admin/licences", label: "Licences EDN", icon: "licences" },
       ],
     },
@@ -119,6 +128,7 @@ export function buildAdminNav(counts: AdminCounts): AdminNavGroup[] {
           label: "Administrateurs",
           icon: "admins",
         },
+        { href: "/admin/equipe", label: "Équipe", icon: "equipe" },
         { href: "/admin/securite", label: "Sécurité (2FA)", icon: "securite" },
         { href: "/admin/etat", label: "État du système", icon: "etat" },
       ],

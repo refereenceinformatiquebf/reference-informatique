@@ -26,6 +26,7 @@ import {
 } from "./templates/contact-message";
 import { DeliveryUpdateEmail } from "./templates/delivery-update";
 import { RefundNoticeEmail } from "./templates/refund-notice";
+import { AttestationDeliveryEmail } from "./templates/attestation-delivery";
 import { AdminReplyEmail } from "./templates/admin-reply";
 import { AuthLinkEmail, type AuthLinkKind } from "./templates/auth-link";
 import { LicenceStockAlertEmail } from "./templates/licence-stock-alert";
@@ -107,6 +108,8 @@ async function sendEmail(params: {
   /** Adresse qui reçoit les réponses (par défaut : la boîte de l'équipe). */
   replyTo?: Recipient;
   relatedOrderId?: string;
+  /** Pièces jointes (attestation, reçu en PDF). */
+  attachments?: { filename: string; content: Buffer }[];
 }) {
   const recipients = Array.isArray(params.to) ? params.to : [params.to];
   const html = await render(params.react);
@@ -138,6 +141,7 @@ async function sendEmail(params: {
         ),
         subject: params.subject,
         html,
+        ...(params.attachments ? { attachments: params.attachments } : {}),
       });
       if (error) throw new Error(error.message);
       providerId = data?.id;
@@ -152,6 +156,14 @@ async function sendEmail(params: {
           to: recipients,
           subject: params.subject,
           htmlContent: html,
+          ...(params.attachments
+            ? {
+                attachment: params.attachments.map((file) => ({
+                  name: file.filename,
+                  content: file.content.toString("base64"),
+                })),
+              }
+            : {}),
         });
       providerId =
         response && typeof response === "object" && "messageId" in response
@@ -425,6 +437,31 @@ export async function sendRefundNotice(params: {
     }),
     template: "refund-notice",
     relatedOrderId: params.orderId,
+  });
+}
+
+/** Remet une attestation de participation : le PDF part en pièce jointe. */
+export async function sendAttestationEmail(params: {
+  to: string;
+  clientName: string;
+  formation: string;
+  code: string;
+  verifyUrl: string;
+  pdf: Buffer;
+}) {
+  await sendEmail({
+    to: { email: params.to, name: params.clientName },
+    subject: `Votre attestation de participation — ${params.formation}`,
+    react: AttestationDeliveryEmail({
+      clientName: params.clientName,
+      formation: params.formation,
+      code: params.code,
+      verifyUrl: params.verifyUrl,
+    }),
+    template: "attestation",
+    attachments: [
+      { filename: `Attestation-${params.code}.pdf`, content: params.pdf },
+    ],
   });
 }
 

@@ -10,6 +10,8 @@ import { PaymentReminderEmail } from "../../lib/email/templates/payment-reminder
 import { LicenceReadyEmail } from "../../lib/email/templates/licence-ready";
 import { RefundNoticeEmail } from "../../lib/email/templates/refund-notice";
 import { OrderLinksEmail } from "../../lib/email/templates/order-links";
+import { AttestationDeliveryEmail } from "../../lib/email/templates/attestation-delivery";
+import { ReceiptDeliveryEmail } from "../../lib/email/templates/receipt-delivery";
 
 const TEMPLATES = {
   PaymentConfirmationEmail,
@@ -17,6 +19,8 @@ const TEMPLATES = {
   LicenceReadyEmail,
   RefundNoticeEmail,
   OrderLinksEmail,
+  AttestationDeliveryEmail,
+  ReceiptDeliveryEmail,
 } as const;
 
 async function main() {
