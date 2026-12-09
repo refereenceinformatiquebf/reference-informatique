@@ -16,6 +16,8 @@ import {
 } from "@/lib/checkout/rules";
 import { ActionForm } from "@/components/checkout/action-form";
 import { AutoRefresh } from "@/components/checkout/auto-refresh";
+import { OrderProgress } from "@/components/checkout/order-progress";
+import { orderProgress } from "@/lib/checkout/progress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Container, IconChip } from "@/components/ui/section";
@@ -152,6 +154,14 @@ export default async function SuiviPage({
           </div>
           <Badge variant={status.variant}>{status.label}</Badge>
         </div>
+
+        <OrderProgress
+          steps={orderProgress(order.status, {
+            isKey,
+            deliveryStatus: order.deliveryStatus,
+          })}
+          className="border-line mt-5 border-t pt-5"
+        />
 
         {order.deliveryStatus ? (
           <p className="text-ink-soft mt-4 text-sm">

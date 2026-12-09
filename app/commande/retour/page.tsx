@@ -13,6 +13,8 @@ import {
 } from "@/lib/checkout/rules";
 import { ActionForm } from "@/components/checkout/action-form";
 import { AutoRefresh } from "@/components/checkout/auto-refresh";
+import { OrderProgress } from "@/components/checkout/order-progress";
+import { orderProgress } from "@/lib/checkout/progress";
 import { MetaEvent } from "@/components/marketing/meta-event";
 import { META_CURRENCY } from "@/lib/meta-pixel";
 import { Button } from "@/components/ui/button";
@@ -172,6 +174,14 @@ export default async function CommandeRetourPage({
       <p className="text-ink-soft mt-4 text-[1.0625rem] leading-relaxed">
         {fr(body)}
       </p>
+
+      <OrderProgress
+        steps={orderProgress(order.status, {
+          isKey: delivery === "cle-physique",
+          deliveryStatus: order.deliveryStatus,
+        })}
+        className="mt-8"
+      />
 
       {isPaid ? (
         <div className="mt-8 flex flex-col items-stretch gap-3">
