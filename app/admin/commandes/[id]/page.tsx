@@ -58,6 +58,7 @@ export default async function AdminOrderDetailPage({
       product: true,
       service: true,
       profile: true,
+      createdBy: { select: { name: true, role: true } },
       payments: { orderBy: { createdAt: "asc" } },
       events: { orderBy: { createdAt: "desc" } },
     },
@@ -93,7 +94,11 @@ export default async function AdminOrderDetailPage({
         subtitle={
           <>
             Créée le {formatDateTime(order.createdAt)}
-            {order.manual ? " par l'équipe" : ""}
+            {order.manual
+              ? order.createdBy?.role === "ASSISTANT"
+                ? ` par l'assistant ${order.createdBy.name}`
+                : " par l'équipe"
+              : ""}
             {order.paidAt ? ` · payée le ${formatDateTime(order.paidAt)}` : ""}
           </>
         }

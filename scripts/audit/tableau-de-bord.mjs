@@ -111,5 +111,33 @@ check(
 );
 await mobile.close();
 
+// Équipe : la carte des commandes manuelles des assistants n'existe que s'il y a des assistants
+{
+  const withTeam = await newPage(browser, { width: 1280, height: 900 });
+  await withTeam.goto(URL, { waitUntil: "networkidle", timeout: 60000 });
+  check(
+    "équipe : carte « commandes manuelles » avec le nom et le total de chaque assistant",
+    (await withTeam.getByText("Équipe : commandes manuelles").count()) === 1 &&
+      (await withTeam.getByText("Issa Sawadogo").count()) === 1 &&
+      (await withTeam.getByLabel("58 commandes créées au total").count()) === 1,
+  );
+  check(
+    "équipe : lien vers le détail de l'équipe",
+    (await withTeam.locator('a[href="/admin/equipe"]').count()) >= 1,
+  );
+  await withTeam.close();
+
+  const noTeam = await newPage(browser, { width: 1280, height: 900 });
+  await noTeam.goto(`${URL}?etat=vide`, {
+    waitUntil: "networkidle",
+    timeout: 60000,
+  });
+  check(
+    "équipe : aucune carte sans assistant",
+    (await noTeam.getByText("Équipe : commandes manuelles").count()) === 0,
+  );
+  await noTeam.close();
+}
+
 await browser.close();
 process.exit(report(results));

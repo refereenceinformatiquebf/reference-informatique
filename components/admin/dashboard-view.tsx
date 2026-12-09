@@ -72,6 +72,17 @@ export type DashboardViewData = {
   topProducts: { name: string; units: number; total: number }[];
   countries: { name: string; count: number }[];
   lastWebhookAt: Date | null;
+  /** Assistants : ce qu'ils ont créé (absent ou vide : la carte « Équipe » n'est pas affichée). */
+  team?: {
+    id: string;
+    name: string;
+    today: number;
+    last7Days: number;
+    last30Days: number;
+    total: number;
+    paid: number;
+    waiting: number;
+  }[];
 };
 
 const ROW_LOOK: Record<
@@ -436,6 +447,43 @@ export function DashboardView({ data }: { data: DashboardViewData }) {
                 </ListRows>
               )}
             </Panel>
+
+            {data.team && data.team.length > 0 ? (
+              <Panel
+                title="Équipe : commandes manuelles"
+                subtitle="Créées par vos assistants"
+                viewAll={{ href: "/admin/equipe", label: "Détail" }}
+              >
+                <ul className="divide-line divide-y">
+                  {data.team.map((member) => (
+                    <li
+                      key={member.id}
+                      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-ink truncate text-sm font-semibold">
+                          {member.name}
+                        </p>
+                        <p className="text-ink-faint text-xs">
+                          Aujourd&apos;hui {member.today} · 7 jours{" "}
+                          {member.last7Days} · 30 jours {member.last30Days}
+                        </p>
+                        <p className="text-ink-faint text-xs">
+                          {member.paid} payée{member.paid > 1 ? "s" : ""},{" "}
+                          {member.waiting} en attente de paiement
+                        </p>
+                      </div>
+                      <p
+                        className="text-ink tabular text-[1.5rem] leading-none font-semibold"
+                        aria-label={`${member.total} commandes créées au total`}
+                      >
+                        {member.total}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            ) : null}
           </div>
 
           <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-2">

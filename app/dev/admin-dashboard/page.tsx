@@ -252,6 +252,28 @@ function buildData(state: string): DashboardViewData {
       { name: "Non précisé", count: 2 },
     ],
     lastWebhookAt: new Date(now - 47 * MIN),
+    team: [
+      {
+        id: "t1",
+        name: "Issa Sawadogo",
+        today: 2,
+        last7Days: 9,
+        last30Days: 31,
+        total: 58,
+        paid: 44,
+        waiting: 14,
+      },
+      {
+        id: "t2",
+        name: "Aminata Kaboré",
+        today: 0,
+        last7Days: 3,
+        last30Days: 12,
+        total: 12,
+        paid: 9,
+        waiting: 3,
+      },
+    ],
   };
 
   if (state === "calme") {
