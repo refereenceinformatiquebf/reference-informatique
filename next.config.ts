@@ -29,6 +29,13 @@ const nextConfig: NextConfig = {
   // Pas de `redirects()` pour les anciennes adresses des produits : voir
   // canonicalProductRedirect (lib/catalog/paths.ts), appelé par proxy.ts.
 
+  // Le logo des PDF (attestations, reçus) est lu sur le disque : on l'embarque
+  // explicitement dans les fonctions qui les génèrent (sinon repli réseau).
+  outputFileTracingIncludes: {
+    "/api/**": ["./public/brand/logo-icon.png"],
+    "/admin/**": ["./public/brand/logo-icon.png"],
+  },
+
   async headers() {
     return [
       {
@@ -61,6 +68,30 @@ const nextConfig: NextConfig = {
               "object-src 'none'",
               "base-uri 'self'",
             ].join("; "),
+          },
+        ],
+      },
+      {
+        // Aperçu du PDF d'une attestation dans la fiche de l'administration :
+        // seul le site lui-même peut l'afficher dans un cadre (jamais un site tiers).
+        // Pas de `object-src 'none'` sur un PDF : il empêche le lecteur PDF de
+        // Chrome de s'afficher (aperçu et ouverture « en ligne »).
+        source: "/api/attestations/:code/pdf",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          {
+            key: "Content-Security-Policy",
+            value: ["frame-ancestors 'self'", "base-uri 'self'"].join("; "),
+          },
+        ],
+      },
+      {
+        // Reçus : jamais dans un cadre, mais lisibles en ligne dans le navigateur.
+        source: "/api/recu/:path*",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: ["frame-ancestors 'none'", "base-uri 'self'"].join("; "),
           },
         ],
       },

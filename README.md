@@ -109,6 +109,7 @@ Tant qu'aucun contenu n'est déposé, la page du produit affiche un message d'at
 | Commandes       | Recherche, filtres, détail, journal d'événements, livraison, remboursement, export |
 | Clients         | Fiches, historique, accès ; clients RI01 en lecture                                |
 | Accès           | Donner ou retirer l'accès à un produit, avec motif                                 |
+| Attestations    | Délivrer (une par une ou en lot), envoyer par e-mail, révoquer, vérifier un code   |
 | Produits        | Prix, promotions, textes, affiche, visibilité, création, contenu livré             |
 | Services        | Textes et prix « à partir de » des prestations                                     |
 | Témoignages     | Ajout, modification, masquage                                                      |
@@ -117,9 +118,49 @@ Tant qu'aucun contenu n'est déposé, la page du produit affiche un message d'at
 | Journal         | Qui a fait quoi, quand (toutes les actions sensibles)                              |
 | Paramètres      | Informations légales et coordonnées affichées sur le site                          |
 | Administrateurs | Ajouter ou retirer un administrateur                                               |
+| Équipe          | Ajouter ou retirer un assistant ; ce qu'il a créé et relancé                       |
 | État du système | Base, stockage, emails (Resend), SasPay, derniers webhooks                         |
 
 Chaque action de l'administration revérifie le rôle côté serveur (`requireAdmin`) : masquer un bouton ne protège rien, c'est le serveur qui décide.
+
+## Attestations de participation
+
+Une attestation (`/admin/attestations`) se délivre à une personne ou, en lot, à tous les acheteurs payés d'une formation (jamais de doublon). Elle porte un code `RI-AAAA-XXXXXX` tiré au hasard (jamais séquentiel), un QR code et la signature « La Direction · Référence Informatique ». Le PDF (A4 paysage, pdf-lib) est généré à la volée, rien n'est stocké.
+
+- **Vérification publique** : `/verification` (saisie tolérante : « N° ri 2026 k7m3qx » fonctionne) et `/verification/<code>` (valide, révoquée, introuvable). Jamais d'e-mail ni de téléphone sur cette page. PDF : `/api/attestations/<code>/pdf`, QR : `/api/attestations/<code>/qr`.
+- **Révoquer** : la page publique indique « non valide » et le PDF répond 410 ; réversible.
+- **Client** : onglet « Mes attestations » de l'espace client (rattachée au profil ou à l'e-mail).
+- Le QR, le lien et le PDF pointent toujours `https://www.reference-informatique.com` (`lib/public-url.ts`), jamais localhost : un QR imprimé doit rester valable.
+
+## Reçus de paiement
+
+Pour toute commande **payée** (jamais en attente, échouée, annulée ni remboursée). Numéro séquentiel `REC-AAAA-NNNNNN` attribué à la première émission (séquence Postgres `receipt_number_seq`, atomique), puis stable. Le reçu n'est pas une facture fiscale : RCCM et IFU n'y figurent que s'ils sont saisis dans Paramètres.
+
+- **Accès** : le client connecté propriétaire (`/api/recu/<commande>`), le porteur du lien personnel de suivi (`/api/recu/suivi/<jeton>`), l'administrateur vérifié ; tout autre reçoit « introuvable ».
+- **Boutons** : fiche commande de l'administration (télécharger, envoyer par e-mail), « Mes commandes » de l'espace client, page de suivi.
+
+## L'assistant (mini-administrateur)
+
+Rôle `ASSISTANT`, espace séparé `/assistant` (jamais une page `/admin` entrouverte : un assistant qui ouvre `/admin` est renvoyé chez lui). La règle d'accès est pure et testée (`lib/auth/access.ts`), partagée par le proxy et par `requireAssistant` / `requireAdmin`.
+
+- **Voit** : les commandes à relancer (paiement en attente ou échoué, depuis au moins 1 h et au plus 14 jours, client n'ayant pas déjà payé ce produit), et les commandes manuelles qu'il a lui-même créées.
+- **Peut** : ouvrir WhatsApp avec le message de relance complet, noter « J'ai relancé » (historique de la commande, visible du propriétaire), relancer par e-mail (une fois), créer une commande manuelle.
+- **Ne peut pas** : valider un paiement, rembourser, annuler, modifier une commande, ni voir les ventes, les clients, les statistiques, les licences, les paramètres.
+- **Commande manuelle d'un assistant** : toujours « en attente de paiement », hors du rapport 9h/13h/19h du propriétaire, aucune alerte, aucun e-mail au client à la création. Le propriétaire la voit dans `/admin/equipe`, sur le tableau de bord et sur la fiche de la commande (« par l'assistant X »).
+- **Propriétaire** : `/admin/equipe` ajoute un assistant par e-mail (compte créé sans mot de passe si besoin ; il se connecte avec « Recevoir un lien de connexion »), le retire avec motif, et montre ce qu'il a créé et relancé.
+
+## Tests de bout en bout contre la vraie base
+
+`scripts/e2e/*.e2e.mts` s'exécutent dans une **transaction annulée** à la fin : aucune ligne conservée, aucun e-mail envoyé.
+
+```bash
+node --env-file=.env --conditions=react-server --import tsx scripts/e2e/attestations.e2e.mts
+node --env-file=.env --conditions=react-server --import tsx scripts/e2e/recus.e2e.mts
+node --env-file=.env --conditions=react-server --import tsx scripts/e2e/assistant.e2e.mts
+node --env-file=.env --conditions=react-server --import tsx scripts/e2e/equipe.e2e.mts
+```
+
+Aperçu visuel d'un PDF : `npm install --no-save pdfjs-dist` puis `node scripts/audit/pdf-apercu.mjs <dossier> fichier.pdf`.
 
 ## Sécurité et robustesse
 

@@ -140,12 +140,21 @@ scripts de bout en bout dans une transaction annulée (aucune trace en base).
 
 ## Cases
 
-- [ ] 1 Base de données
-- [ ] 2 Attestations : domaine et PDF
-- [ ] 3 Attestations : vérification publique
-- [ ] 4 Attestations : administration
-- [ ] 5 Attestations : espace client
-- [ ] 6 Reçus de paiement
-- [ ] 7 Assistant : accès et espace
-- [ ] 8 Assistant : commande silencieuse et vue propriétaire
-- [ ] 9 Recette et déploiement
+- [x] 1 Base de données
+- [x] 2 Attestations : domaine et PDF
+- [x] 3 Attestations : vérification publique
+- [x] 4 Attestations : administration
+- [x] 5 Attestations : espace client
+- [x] 6 Reçus de paiement
+- [x] 7 Assistant : accès et espace
+- [x] 8 Assistant : commande silencieuse et vue propriétaire
+- [x] 9 Recette et déploiement
+
+## Bilan de la recette (2026-12-09)
+
+- **Contrôles de fond** : `tsc`, `eslint`, 311 tests, `npm run build` : verts.
+- **Bout en bout contre la vraie base** (transactions annulées, aucune trace) : attestations 16, reçus 13, assistant 20, équipe 9, soit 58 contrôles.
+- **Audits** : parcours des deux packs en publicité 28/28 (identique à avant), liens 50/50, accessibilité 10/10, débordement 75/75, vérification d'attestation 30/30, espace client 25/25, tableau de bord 13/13, console 44/44, nouvelles pages (320/390/1440) sans erreur ni débordement.
+- **Défauts trouvés et corrigés pendant la recette** : l'aperçu PDF de l'administration était bloqué par `X-Frame-Options: DENY` (autorisé pour cette seule route, même site) ; `object-src 'none'` empêchait le lecteur PDF de Chrome (retiré des routes PDF) ; le logo des PDF est maintenant embarqué dans les fonctions ; « du 1 septembre » corrigé en « 1er septembre » ; commande manuelle : le compte n'est plus créé avant la validation du produit.
+- **Décisions à confirmer par le propriétaire** : la fenêtre « à relancer » (1 h à 14 jours), l'assistant qui ne valide jamais un paiement, l'absence d'e-mail au client à la création d'une commande manuelle d'assistant, le libellé d'adresse « Activité exercée principalement en ligne ».
+- **Limites** : les pages d'administration et d'assistant réelles n'ont pas été vues connectées (la connexion locale est refusée par le système) : elles sont vérifiées par fixtures, tests, actions contrôlées et scripts de bout en bout ; à parcourir une fois en ligne avec un vrai compte assistant.
