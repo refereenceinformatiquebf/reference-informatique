@@ -47,3 +47,7 @@ node_modules
 
 # aperçus des affiches (générés par scripts/affiches)
 /scripts/affiches/apercu/
+
+# audits de la refonte : captures avant/après (volumineuses, régénérables)
+/scripts/audit/avant/
+/scripts/audit/apres/

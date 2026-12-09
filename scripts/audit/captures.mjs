@@ -1,0 +1,53 @@
+/**
+ * Captures d'écran de pages (téléphone et ordinateur) pour comparer avant/après.
+ *
+ *   BASE_URL=http://localhost:3000 node scripts/audit/captures.mjs <dossier> [chemin ...]
+ *
+ * Sans chemin : les pages publiques principales. Un chemin peut être
+ * « nom=/chemin » pour choisir le nom du fichier.
+ */
+import { mkdirSync } from "node:fs";
+import { BASE_URL, VIEWPORTS, launch, newPage } from "./browser.mjs";
+
+const [folder, ...rest] = process.argv.slice(2);
+if (!folder) {
+  console.error("Usage : node scripts/audit/captures.mjs <dossier> [nom=/chemin ...]");
+  process.exit(2);
+}
+mkdirSync(folder, { recursive: true });
+
+const DEFAULTS = [
+  "accueil=/",
+  "boutique=/boutique",
+  "services=/services",
+  "a-propos=/a-propos",
+  "contact=/contact",
+  "faq=/faq",
+  "connexion=/connexion",
+  "inscription=/inscription",
+  "pack-windows=/pack-activation-windows11et10-et-office365-a-vie",
+  "pack-mac=/pack-activation-office-2024-mac-a-vie",
+  "commande-windows=/commande/pack-activation-windows11et10-et-office365-a-vie",
+];
+
+const entries = (rest.length ? rest : DEFAULTS).map((entry) => {
+  const [name, path] = entry.includes("=") ? entry.split("=") : [entry.replace(/\W+/g, "-"), entry];
+  return { name, path };
+});
+
+const browser = await launch();
+for (const { name, path } of entries) {
+  for (const [tag, size] of [["m", "390"], ["d", "1440"]]) {
+    const page = await newPage(browser, VIEWPORTS[size]);
+    try {
+      await page.goto(BASE_URL + path, { waitUntil: "networkidle", timeout: 60000 });
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${folder}/${name}-${tag}.png` });
+      console.log(`capture ${name} ${tag}`);
+    } catch (error) {
+      console.log(`ÉCHEC ${name} ${tag} : ${error.message.slice(0, 80)}`);
+    }
+    await page.close();
+  }
+}
+await browser.close();
