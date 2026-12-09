@@ -163,10 +163,20 @@ Plan de la refonte de l'interface, étape par étape. Chaque étape a un **promp
 
 **Liste de contrôle finale**
 
-- [ ] Parcours pack identique à l'étape 0 (prix, liens, formulaire, événements Meta).
-- [ ] Aucune page ne déborde de 320 à 1440 px.
-- [ ] Toutes les actions d'administration branchées (valider, relancer, rembourser, annuler, e-mail, accès, licence, produit, service).
-- [ ] Aperçus de partage (`og:`) inchangés ou meilleurs.
-- [ ] Rapports 9 h / 13 h / 19 h et relances toujours déclenchés (`vercel.json`, `relances.yml` intacts).
-- [ ] Aucune clé secrète dans le code, les captures ou les journaux.
-- [ ] Mémoire projet mise à jour.
+- [x] Parcours pack identique à l'étape 0 (prix, liens, formulaire, événements Meta). 28/28, en local et sur le build de production.
+- [x] Aucune page ne déborde de 320 à 1440 px. 75/75 sur les pages publiques, 50/50 sur les fixtures.
+- [x] Toutes les actions d'administration branchées : les pages gardent leurs formulaires et actions serveur ; contrôle par fixtures, tsc, eslint et lecture du code (les pages réelles exigent une connexion).
+- [x] Aperçus de partage (`og:`) inchangés : titres, descriptions et image identiques à la production (image identique octet pour octet).
+- [x] Rapports 9 h / 13 h / 19 h et relances toujours déclenchés : `vercel.json` et `relances.yml` absents du diff.
+- [x] Aucune clé secrète dans le code, les captures ou les journaux (captures ignorées par Git, diff balayé).
+- [x] Mémoire projet mise à jour.
+
+---
+
+## Bilan de la recette (2026-12-09)
+
+- `npm test` : 213 tests verts · `tsc` et `eslint` sans erreur · `npm run build` complet : 47 pages.
+- Build de production démarré : fixtures `/dev/*` en 404, `/admin` et `/espace-client` en 307 (connexion exigée).
+- Audits : parcours pack 28/28 · débordement 75/75 + 50/50 · liens 48/48 · accessibilité 10/10 · console (hydratation, exceptions) 44/44 sur dev et 32/32 sur la production locale · coque 27/27 · tableau de bord 10/10 · espace client 19/19.
+- Commandes en base avant/après les audits : 224 / 224 (127 payées, 221 profils) : aucun audit n'écrit.
+- Non réalisé : Lighthouse (lancement refusé par le système de sécurité de l'environnement) ; capture des pages d'administration réelles avec données (connexion exigée, contournement refusé) : à contrôler à l'œil après déploiement.
