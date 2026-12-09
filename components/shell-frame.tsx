@@ -26,7 +26,12 @@ export function ShellFrame({
 }) {
   const pathname = usePathname();
   const focus = isFocusPath(pathname);
-  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+  // /dev/admin-shell : fixtures de la coque d'administration (hors production).
+  if (
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/") ||
+    pathname === "/dev/admin-shell"
+  ) {
     return <>{children}</>;
   }
 
