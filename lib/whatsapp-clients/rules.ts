@@ -213,11 +213,9 @@ export function clientSchema(now: Date = new Date()) {
       .string()
       .transform(cleanNote)
       .pipe(
-        z
-          .string()
-          .max(1000, {
-            error: "Cette note est trop longue (1000 caractères).",
-          }),
+        z.string().max(1000, {
+          error: "Cette note est trop longue (1000 caractères).",
+        }),
       )
       .transform((value) => (value === "" ? null : value)),
   });
@@ -509,4 +507,65 @@ export function clientsToCsv(clients: readonly ClientView[]): string {
       client.createdAt.toISOString().slice(0, 10),
     ]),
   );
+}
+
+/* ------------------------------------------------------------------ reçu : verrou */
+
+/**
+ * Une fois le reçu établi (numéro attribué), le montant, le service et la date ne changent plus :
+ * un reçu numéroté ne doit pas pouvoir être « refait » avec un autre contenu. Renvoie les champs
+ * qu'on essaie de modifier (vide = rien d'interdit).
+ */
+export function receiptLockedChanges(
+  current: Pick<
+    ClientView,
+    "receiptNumber" | "amountPaid" | "servedOn" | "serviceName"
+  >,
+  next: { amountPaid: number | null; servedOn: string; serviceName: string },
+): string[] {
+  if (!current.receiptNumber) return [];
+  const changed: string[] = [];
+  if ((current.amountPaid ?? null) !== next.amountPaid)
+    changed.push("le montant");
+  if (current.servedOn.toISOString().slice(0, 10) !== next.servedOn)
+    changed.push("la date");
+  if (current.serviceName !== next.serviceName) changed.push("le service");
+  return changed;
+}
+
+/* ------------------------------------------------------------------ recherche */
+
+/**
+ * Recherche libre : nom, prénom, e-mail, service, note, et téléphone en comparant les chiffres
+ * (« 22670123456 », « 70 12 34 56 » ou « +226 70123456 » trouvent la même fiche).
+ */
+export function matchesQuery(
+  client: Pick<
+    ClientView,
+    | "firstName"
+    | "lastName"
+    | "phone"
+    | "email"
+    | "serviceName"
+    | "notes"
+    | "receiptNumber"
+  >,
+  query: string,
+): boolean {
+  const needle = cleanText(query).toLowerCase();
+  if (!needle) return true;
+  const haystack = [
+    client.firstName,
+    client.lastName,
+    `${client.firstName} ${client.lastName}`,
+    client.email ?? "",
+    client.serviceName,
+    client.notes ?? "",
+    client.receiptNumber ?? "",
+  ]
+    .join(" ")
+    .toLowerCase();
+  if (haystack.includes(needle)) return true;
+  const digits = needle.replace(/\D/g, "");
+  return digits.length >= 3 && client.phone.replace(/\D/g, "").includes(digits);
 }

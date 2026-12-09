@@ -1,0 +1,306 @@
+/**
+ * Bout en bout de la base « Clients WhatsApp » contre la VRAIE base Postgres, dans une
+ * transaction ANNULÉE à la fin : aucune ligne conservée, aucun e-mail envoyé.
+ *
+ * Tant que la migration n'est pas appliquée en production, le script la rejoue lui-même DANS la
+ * transaction (Postgres sait annuler du DDL) : on teste donc le vrai schéma, sans rien créer.
+ *
+ *   node --env-file=.env --conditions=react-server --import tsx scripts/e2e/whatsapp-clients.e2e.mts
+ */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { prisma } from "../../lib/prisma/client";
+import {
+  countByAuthor,
+  deleteClient,
+  getClient,
+  getEmailsEnabled,
+  listAuthors,
+  listClients,
+  noteContact,
+  registerClient,
+  sendConfirmationEmail,
+  setArchived,
+  setEmailsEnabled,
+  updateClient,
+  usedServices,
+  type ConfirmationParams,
+  type StaffActor,
+} from "../../lib/whatsapp-clients/server";
+import { clientSchema, type ClientInput } from "../../lib/whatsapp-clients/rules";
+
+class Rollback extends Error {}
+
+let passed = 0;
+function ok(name: string, fn: () => void) {
+  fn();
+  passed += 1;
+  console.log(`OK   ${name}`);
+}
+
+const migration = readFileSync(
+  new URL("../../prisma/migrations/20261210000000_whatsapp_clients/migration.sql", import.meta.url),
+  "utf8",
+);
+const statements = migration
+  .split("\n")
+  .filter((line) => !line.trim().startsWith("--"))
+  .join("\n")
+  .split(/;\s*\n/)
+  .map((statement) => statement.trim())
+  .filter(Boolean);
+
+const profiles = await prisma.profile.findMany({
+  take: 3,
+  orderBy: { createdAt: "asc" },
+  select: { id: true, email: true, name: true },
+});
+if (profiles.length < 3) throw new Error("Il faut trois profils existants pour le test.");
+const [p1, p2, p3] = profiles;
+const admin: StaffActor = { ...p1, role: "ADMIN" };
+const assistantA: StaffActor = { ...p2, role: "ASSISTANT" };
+const assistantB: StaffActor = { ...p3, role: "ASSISTANT" };
+
+const NOW = new Date("2026-12-10T12:00:00Z");
+const parse = (over: Record<string, string> = {}): ClientInput => {
+  const result = clientSchema(NOW).safeParse({
+    firstName: "Awa",
+    lastName: "Ouédraogo",
+    phone: "+226 70123456",
+    email: "awa@exemple.com",
+    serviceName: "Activation de Windows 11",
+    amountPaid: "4000",
+    servedOn: "2026-12-10",
+    notes: "",
+    ...over,
+  });
+  if (!result.success) throw new Error(JSON.stringify(result.error.flatten().fieldErrors));
+  return result.data;
+};
+
+const sent: ConfirmationParams[] = [];
+const sender = async (params: ConfirmationParams) => {
+  sent.push(params);
+};
+const failing = async () => {
+  throw new Error("fournisseur indisponible");
+};
+
+try {
+  await prisma.$transaction(
+    async (tx) => {
+      for (const statement of statements) await tx.$executeRawUnsafe(statement);
+
+      // 1. Enregistrement par l'assistant A
+      const made = await registerClient(assistantA, parse(), {}, tx);
+      ok("assistant A : fiche enregistrée", () => assert.equal(made.ok, true));
+      if (!made.ok) throw new Error("enregistrement refusé");
+      const idA = made.client.id;
+      ok("auteur et libellé conservés", () => {
+        assert.equal(made.client.createdById, assistantA.id);
+        assert.equal(made.client.createdByLabel, assistantA.email);
+        assert.equal(made.client.emailSendCount, 0);
+        assert.equal(made.client.receiptNumber, null);
+      });
+      const detail = await getClient(assistantA, idA, tx);
+      ok("événement « CREE » écrit avec l'auteur", () => {
+        assert.equal(detail?.events.length, 1);
+        assert.equal(detail?.events[0].type, "CREE");
+        assert.equal(detail?.events[0].actorLabel, assistantA.email);
+      });
+
+      // 2. Doublon de téléphone
+      const dup = await registerClient(assistantA, parse({ firstName: "Awa bis" }), {}, tx);
+      ok("même téléphone : doublon signalé, rien d'écrit", () => {
+        assert.equal(dup.ok, false);
+        assert.equal(!dup.ok && dup.code === "duplicate" && dup.duplicates.length, 1);
+      });
+      const forced = await registerClient(assistantA, parse({ serviceName: "Installation d'Office" }), { allowDuplicate: true }, tx);
+      ok("doublon accepté sur confirmation (deuxième service)", () => assert.equal(forced.ok, true));
+
+      // 3. Cloisonnement : l'assistant B ne voit RIEN de l'assistant A
+      assert.equal(await getClient(assistantB, idA, tx), null);
+      passed += 1;
+      console.log("OK   assistant B : getClient(fiche de A) = null");
+      assert.equal((await listClients(assistantB, { state: "all" }, tx)).length, 0);
+      passed += 1;
+      console.log("OK   assistant B : sa liste est vide");
+      const crossUpdate = await updateClient(assistantB, idA, parse({ firstName: "Pirate" }), tx);
+      ok("assistant B : modifier la fiche de A refusé", () =>
+        assert.equal(!crossUpdate.ok && crossUpdate.code, "not_found"));
+      const crossArchive = await setArchived(assistantB, idA, true, "test", tx);
+      ok("assistant B : archiver la fiche de A refusé", () =>
+        assert.equal(!crossArchive.ok && crossArchive.code, "not_found"));
+      const crossDelete = await deleteClient(assistantB, idA, tx);
+      ok("assistant B : supprimer refusé", () => assert.equal(crossDelete.ok, false));
+      const crossContact = await noteContact(assistantB, idA, "WhatsApp", tx);
+      ok("assistant B : noter un contact refusé", () =>
+        assert.equal(!crossContact.ok && crossContact.code, "not_found"));
+      await setEmailsEnabled(true, admin.email ?? null, tx);
+      const crossMail = await sendConfirmationEmail(assistantB, idA, sender, tx, NOW);
+      ok("assistant B : e-mail sur la fiche de A refusé, rien envoyé", () => {
+        assert.equal(!crossMail.ok && crossMail.code, "not_found");
+        assert.equal(sent.length, 0);
+      });
+      await setEmailsEnabled(false, admin.email ?? null, tx);
+
+      // 4. L'assistant B enregistre sa propre fiche ; l'administrateur voit tout
+      const madeB = await registerClient(assistantB, parse({ phone: "+225 0712345678", firstName: "Moussa", email: "" }), {}, tx);
+      if (!madeB.ok) throw new Error("fiche B refusée");
+      const all = await listClients(admin, {}, tx);
+      ok("administrateur : voit les fiches de A et de B", () => {
+        const labels = new Set(all.map((c) => c.createdByLabel));
+        assert.ok(labels.has(assistantA.email!) && labels.has(assistantB.email!));
+        assert.equal(all.length, 3);
+      });
+      assert.equal((await listClients(admin, { assistantId: assistantB.id }, tx)).length, 1);
+      passed += 1;
+      console.log("OK   administrateur : filtre par assistant (1 fiche de B)");
+      assert.equal((await listClients(assistantA, { assistantId: assistantB.id }, tx)).length, 2);
+      passed += 1;
+      console.log("OK   assistant A : le filtre « assistant » est ignoré (ses 2 fiches seulement)");
+      assert.equal((await listClients(admin, { q: "0712345678" }, tx)).length, 1);
+      assert.equal((await listClients(admin, { q: "moussa" }, tx)).length, 1);
+      assert.equal((await listClients(admin, { q: "22670123456" }, tx)).length, 2);
+      passed += 1;
+      console.log("OK   recherche : prénom, numéro local et chiffres collés");
+      assert.equal((await listClients(admin, { service: "Installation d'Office" }, tx)).length, 1);
+      assert.equal((await listClients(admin, { days: 1 }, tx)).length, 3);
+      passed += 1;
+      console.log("OK   filtres service et période");
+      const authors = await listAuthors(tx);
+      ok("auteurs : A en a 2, B en a 1", () => {
+        assert.equal(authors.find((a) => a.id === assistantA.id)?.count, 2);
+        assert.equal(authors.find((a) => a.id === assistantB.id)?.count, 1);
+      });
+      const counts = await countByAuthor(new Date(NOW.getTime() - 40 * 86_400_000), tx);
+      ok("décompte par auteur (tableau de bord)", () => assert.equal(counts.get(assistantA.id), 2));
+      const services = await usedServices(assistantA, tx);
+      ok("suggestions : services déjà saisis par A", () => assert.equal(services.length, 2));
+
+      // 5. Modification
+      const edited = await updateClient(assistantA, idA, parse({ serviceName: "Activation de Windows 10" }), tx);
+      ok("modification enregistrée, champ nommé", () => {
+        assert.equal(edited.ok, true);
+        assert.deepEqual(edited.ok && edited.changed, ["service"]);
+      });
+      const unchanged = await updateClient(assistantA, idA, parse({ serviceName: "Activation de Windows 10" }), tx);
+      const afterEdit = await getClient(assistantA, idA, tx);
+      ok("rien changé : aucun événement en plus", () => {
+        assert.equal(unchanged.ok && unchanged.changed.length, 0);
+        assert.equal(afterEdit?.events.filter((e) => e.type === "MODIFIE").length, 1);
+      });
+
+      // 6. Contact : noté une fois, pas deux (double clic)
+      // L'horodatage de l'événement vient de la base (heure réelle) : on simule l'heure autour d'elle.
+      const real = new Date();
+      const c1 = await noteContact(assistantA, idA, "WhatsApp", tx, real);
+      const c2 = await noteContact(assistantA, idA, "WhatsApp", tx, new Date(real.getTime() + 60_000));
+      const c3 = await noteContact(assistantA, idA, "Appel", tx, new Date(real.getTime() + 11 * 60_000));
+      const contacts = (await getClient(assistantA, idA, tx))!.events.filter((e) => e.type === "CONTACTE");
+      ok("contact : double clic ignoré, nouveau contact après 10 min", () => {
+        assert.equal(c1.ok && c1.duplicate, false);
+        assert.equal(c2.ok && c2.duplicate, true);
+        assert.equal(c3.ok && c3.duplicate, false);
+        assert.equal(contacts.length, 2);
+      });
+
+      // 7. E-mail de confirmation
+      assert.equal(await getEmailsEnabled(tx), false);
+      passed += 1;
+      console.log("OK   interrupteur : éteint tant que le propriétaire ne l'a pas allumé");
+      const off = await sendConfirmationEmail(assistantA, idA, sender, tx, NOW);
+      ok("éteint : refus « disabled », rien envoyé", () => {
+        assert.equal(!off.ok && off.code, "disabled");
+        assert.equal(sent.length, 0);
+      });
+      await setEmailsEnabled(true, admin.email ?? null, tx);
+      assert.equal(await getEmailsEnabled(tx), true);
+      const first = await sendConfirmationEmail(assistantA, idA, sender, tx, NOW);
+      ok("allumé : premier envoi, compteur et événement", () => {
+        assert.equal(first.ok, true);
+        assert.equal(sent.length, 1);
+        assert.equal(sent[0].to, "awa@exemple.com");
+        assert.equal(first.ok && first.client.emailSendCount, 1);
+      });
+      const tooSoon = await sendConfirmationEmail(assistantA, idA, sender, tx, new Date(NOW.getTime() + 30_000));
+      ok("30 s plus tard : refus « too_soon »", () => {
+        assert.equal(!tooSoon.ok && tooSoon.code, "too_soon");
+        assert.equal(sent.length, 1);
+      });
+      const second = await sendConfirmationEmail(assistantA, idA, sender, tx, new Date(NOW.getTime() + 61_000));
+      const third = await sendConfirmationEmail(assistantA, idA, sender, tx, new Date(NOW.getTime() + 130_000));
+      const fourth = await sendConfirmationEmail(assistantA, idA, sender, tx, new Date(NOW.getTime() + 200_000));
+      ok("2e et 3e envois partent, le 4e est refusé (limite)", () => {
+        assert.equal(second.ok && third.ok, true);
+        assert.equal(!fourth.ok && fourth.code, "limit");
+        assert.equal(sent.length, 3);
+      });
+
+      // un envoi qui échoue ne consomme pas le quota
+      const b = await sendConfirmationEmail(assistantB, madeB.client.id, sender, tx, NOW);
+      ok("sans e-mail : refus « no_email »", () => assert.equal(!b.ok && b.code, "no_email"));
+      const withMail = await registerClient(assistantA, parse({ phone: "+226 70999999", firstName: "Fanta" }), {}, tx);
+      if (!withMail.ok) throw new Error("fiche refusée");
+      const failed = await sendConfirmationEmail(assistantA, withMail.client.id, failing, tx, NOW);
+      const afterFail = await getClient(assistantA, withMail.client.id, tx);
+      ok("envoi en échec : message clair, quota intact, aucun événement d'envoi", () => {
+        assert.equal(!failed.ok && failed.code, "error");
+        assert.equal(afterFail?.client.emailSendCount, 0);
+        assert.equal(afterFail?.client.emailSentAt, null);
+        assert.equal(afterFail?.events.some((e) => e.type === "EMAIL_ENVOYE"), false);
+      });
+      // deux clics simultanés = un seul e-mail
+      const before = sent.length;
+      const [r1, r2] = await Promise.all([
+        sendConfirmationEmail(assistantA, withMail.client.id, sender, tx, NOW),
+        sendConfirmationEmail(assistantA, withMail.client.id, sender, tx, NOW),
+      ]);
+      ok("deux clics simultanés : un seul e-mail part", () => {
+        assert.equal([r1, r2].filter((r) => r.ok).length, 1);
+        assert.equal(sent.length - before, 1);
+      });
+      // changer l'e-mail remet l'état d'envoi à zéro
+      const changedMail = await updateClient(assistantA, withMail.client.id, parse({ phone: "+226 70999999", firstName: "Fanta", email: "fanta@exemple.com" }), tx);
+      ok("changement d'e-mail : compteur remis à zéro", () =>
+        assert.equal(changedMail.ok && changedMail.client.emailSendCount, 0));
+
+      // 8. Archivage
+      const noReason = await setArchived(assistantA, idA, true, "  ", tx, NOW);
+      ok("archiver sans motif : refusé", () => assert.equal(!noReason.ok && noReason.code, "invalid"));
+      const archived = await setArchived(assistantA, idA, true, "Doublon saisi par erreur", tx, NOW);
+      ok("archivage avec motif", () => assert.equal(archived.ok && archived.client.archivedAt?.getTime(), NOW.getTime()));
+      assert.equal((await listClients(assistantA, {}, tx)).some((c) => c.id === idA), false);
+      assert.equal((await listClients(assistantA, { state: "archived" }, tx)).some((c) => c.id === idA), true);
+      assert.equal((await listClients(admin, { state: "all" }, tx)).some((c) => c.id === idA), true);
+      passed += 1;
+      console.log("OK   fiche archivée : cachée de la liste, visible en « archivées » et « toutes »");
+      const editArchived = await updateClient(assistantA, idA, parse(), tx);
+      ok("modifier une fiche archivée : refusé", () => assert.equal(!editArchived.ok && editArchived.code, "refused"));
+      const mailArchived = await sendConfirmationEmail(assistantA, idA, sender, tx, new Date(NOW.getTime() + 999_999));
+      ok("e-mail sur fiche archivée : refusé", () => assert.equal(!mailArchived.ok && mailArchived.code, "archived"));
+      const restored = await setArchived(assistantA, idA, false, "", tx);
+      ok("rétablissement", () => assert.equal(restored.ok && restored.client.archivedAt, null));
+
+      // 9. Suppression : administrateur seulement, historique emporté
+      const del = await deleteClient(admin, idA, tx);
+      ok("administrateur : suppression définitive", () => assert.equal(del.ok, true));
+      const events = await tx.whatsappClientEvent.count({ where: { clientId: idA } });
+      ok("l'historique de la fiche supprimée disparaît avec elle", () => assert.equal(events, 0));
+
+      throw new Rollback();
+    },
+    { timeout: 120_000, maxWait: 30_000 },
+  );
+} catch (error) {
+  if (!(error instanceof Rollback)) {
+    console.error(error);
+    process.exitCode = 1;
+  }
+}
+
+const left = await prisma.$queryRaw<{ n: number }[]>`
+  select count(*)::int n from information_schema.tables where table_name like 'whatsapp_%'`;
+console.log(`\nTables « whatsapp_* » restantes après annulation : ${left[0].n}`);
+console.log(`${passed} contrôles réussis`);
+await prisma.$disconnect();

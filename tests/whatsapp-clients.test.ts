@@ -24,9 +24,11 @@ import {
   fullName,
   isCalendarDay,
   isClientId,
+  matchesQuery,
   parseAmount,
   readClientForm,
   receiptEligibility,
+  receiptLockedChanges,
   suggestServices,
   summarizeClients,
   todayIso,
@@ -391,6 +393,68 @@ describe("reçu", () => {
       receiptEligibility({ amountPaid: 4000, archivedAt: NOW }),
       { ok: false, reason: "archived" },
     );
+  });
+});
+
+describe("verrou du reçu et recherche", () => {
+  const issued = {
+    receiptNumber: "REC-2026-000001",
+    amountPaid: 4000,
+    servedOn: new Date("2026-12-10T00:00:00Z"),
+    serviceName: "Windows",
+  };
+  const same = {
+    amountPaid: 4000,
+    servedOn: "2026-12-10",
+    serviceName: "Windows",
+  };
+
+  it("sans reçu, rien n'est verrouillé", () => {
+    assert.deepEqual(
+      receiptLockedChanges(
+        { ...issued, receiptNumber: null },
+        { amountPaid: 1, servedOn: "2020-01-01", serviceName: "Autre" },
+      ),
+      [],
+    );
+  });
+
+  it("après le reçu, montant, date et service sont verrouillés", () => {
+    assert.deepEqual(receiptLockedChanges(issued, same), []);
+    assert.deepEqual(
+      receiptLockedChanges(issued, { ...same, amountPaid: 5000 }),
+      ["le montant"],
+    );
+    assert.deepEqual(
+      receiptLockedChanges(issued, { ...same, amountPaid: null }),
+      ["le montant"],
+    );
+    assert.deepEqual(
+      receiptLockedChanges(issued, { ...same, servedOn: "2026-12-09" }),
+      ["la date"],
+    );
+    assert.deepEqual(
+      receiptLockedChanges(issued, {
+        amountPaid: 1,
+        servedOn: "2020-01-01",
+        serviceName: "X",
+      }),
+      ["le montant", "la date", "le service"],
+    );
+  });
+
+  it("la recherche trouve par nom, e-mail, service et chiffres du téléphone", () => {
+    const c = view();
+    assert.equal(matchesQuery(c, ""), true);
+    assert.equal(matchesQuery(c, "ouédraogo"), true);
+    assert.equal(matchesQuery(c, "AWA OUÉDRAOGO"), true);
+    assert.equal(matchesQuery(c, "exemple.com"), true);
+    assert.equal(matchesQuery(c, "windows 11"), true);
+    assert.equal(matchesQuery(c, "22670123456"), true);
+    assert.equal(matchesQuery(c, "70 12 34 56"), true);
+    assert.equal(matchesQuery(c, "+226 70123456"), true);
+    assert.equal(matchesQuery(c, "traoré"), false);
+    assert.equal(matchesQuery(c, "99"), false);
   });
 });
 
