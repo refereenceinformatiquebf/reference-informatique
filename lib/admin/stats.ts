@@ -1,4 +1,5 @@
 import "server-only";
+import { tallyCountries } from "@/lib/admin/dashboard-math";
 import { prisma } from "@/lib/prisma/client";
 
 const DAY = 86_400_000;
@@ -13,15 +14,26 @@ export async function getDashboard() {
   const startOfToday = new Date(
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
   );
+  const startOfYesterday = new Date(startOfToday.getTime() - DAY);
   const d7 = new Date(now.getTime() - 7 * DAY);
+  const d14 = new Date(now.getTime() - 14 * DAY);
   const d30 = new Date(now.getTime() - 30 * DAY);
+  const d60 = new Date(now.getTime() - 60 * DAY);
   const hourAgo = new Date(now.getTime() - 3_600_000);
 
-  const paidSince = (since?: Date) =>
+  // Ventes payées entre deux dates (`until` exclu) ; sans borne : depuis toujours.
+  const paidSince = (since?: Date, until?: Date) =>
     prisma.order.aggregate({
       where: {
         status: "PAYE",
-        ...(since ? { paidAt: { gte: since } } : {}),
+        ...(since || until
+          ? {
+              paidAt: {
+                ...(since ? { gte: since } : {}),
+                ...(until ? { lt: until } : {}),
+              },
+            }
+          : {}),
       },
       _sum: { amount: true },
       _count: true,
@@ -45,6 +57,12 @@ export async function getDashboard() {
     pendingOver1h,
     lastWebhook,
     chartRows,
+    yesterday,
+    weekPrev,
+    monthPrev,
+    channelRows,
+    topProductRows,
+    countryRows,
   ] = await Promise.all([
     paidSince(startOfToday),
     paidSince(d7),
@@ -98,6 +116,28 @@ export async function getDashboard() {
       FROM orders
       WHERE status = 'PAYE' AND paid_at >= ${d30}
       GROUP BY 1 ORDER BY 1`,
+    paidSince(startOfYesterday, startOfToday),
+    paidSince(d14, d7),
+    paidSince(d60, d30),
+    prisma.order.groupBy({
+      by: ["channel"],
+      where: { status: "PAYE", paidAt: { gte: d30 } },
+      _sum: { amount: true },
+      _count: true,
+    }),
+    prisma.$queryRaw<{ name: string; units: bigint; total: bigint }[]>`
+      SELECT COALESCE(p.name, s.name, 'Autre') AS name,
+             COALESCE(SUM(o.quantity), 0) AS units,
+             COALESCE(SUM(o.amount), 0) AS total
+      FROM orders o
+      LEFT JOIN products p ON p.id = o.product_id
+      LEFT JOIN services s ON s.id = o.service_id
+      WHERE o.status = 'PAYE' AND o.paid_at >= ${d30}
+      GROUP BY 1 ORDER BY total DESC, units DESC LIMIT 5`,
+    prisma.order.findMany({
+      where: { status: "PAYE", paidAt: { gte: d30 } },
+      select: { profile: { select: { country: true, phone: true } } },
+    }),
   ]);
 
   // Série complète sur 30 jours (les jours sans vente valent 0).
@@ -119,10 +159,24 @@ export async function getDashboard() {
   return {
     revenue: {
       today: today._sum.amount ?? 0,
+      yesterday: yesterday._sum.amount ?? 0,
       week: week._sum.amount ?? 0,
+      weekPrev: weekPrev._sum.amount ?? 0,
       month: revenue30,
+      monthPrev: monthPrev._sum.amount ?? 0,
       total: total._sum.amount ?? 0,
     },
+    channels: channelRows.map((row) => ({
+      channel: row.channel,
+      count: row._count,
+      total: row._sum.amount ?? 0,
+    })),
+    topProducts: topProductRows.map((row) => ({
+      name: row.name,
+      units: Number(row.units),
+      total: Number(row.total),
+    })),
+    countries: tallyCountries(countryRows.map((row) => row.profile)),
     orders: {
       paid30,
       created30,

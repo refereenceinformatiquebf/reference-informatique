@@ -364,7 +364,7 @@ export function SplitGrid({
   return (
     <div
       className={cn(
-        "grid grid-cols-[minmax(0,1fr)] gap-6",
+        "grid grid-cols-[minmax(0,1fr)] items-start gap-6",
         ratio === "main"
           ? "lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"
           : "lg:grid-cols-2",

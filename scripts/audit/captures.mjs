@@ -13,7 +13,9 @@ import { BASE_URL, VIEWPORTS, launch, newPage } from "./browser.mjs";
 
 const [folder, ...rest] = process.argv.slice(2);
 if (!folder) {
-  console.error("Usage : node scripts/audit/captures.mjs <dossier> [nom=/chemin ...]");
+  console.error(
+    "Usage : node scripts/audit/captures.mjs <dossier> [nom=/chemin ...]",
+  );
   process.exit(2);
 }
 mkdirSync(folder, { recursive: true });
@@ -33,16 +35,25 @@ const DEFAULTS = [
 ];
 
 const entries = (rest.length ? rest : DEFAULTS).map((entry) => {
-  const [name, path] = entry.includes("=") ? entry.split("=") : [entry.replace(/\W+/g, "-"), entry];
-  return { name, path };
+  // « nom=/chemin?a=b » : on coupe au premier « = » seulement.
+  const cut = entry.startsWith("/") ? -1 : entry.indexOf("=");
+  return cut === -1
+    ? { name: entry.replace(/\W+/g, "-"), path: entry }
+    : { name: entry.slice(0, cut), path: entry.slice(cut + 1) };
 });
 
 const browser = await launch();
 for (const { name, path } of entries) {
-  for (const [tag, size] of [["m", "390"], ["d", "1440"]]) {
+  for (const [tag, size] of [
+    ["m", "390"],
+    ["d", "1440"],
+  ]) {
     const page = await newPage(browser, VIEWPORTS[size]);
     try {
-      await page.goto(BASE_URL + path, { waitUntil: "networkidle", timeout: 60000 });
+      await page.goto(BASE_URL + path, {
+        waitUntil: "networkidle",
+        timeout: 60000,
+      });
       await page.waitForTimeout(500);
       await page.screenshot({
         path: `${folder}/${name}-${tag}.png`,
