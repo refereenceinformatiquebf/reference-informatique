@@ -162,6 +162,43 @@ for (const width of [320, 390]) {
     (await page.getByText("Aucune formation pour le moment").count()) === 1,
   );
   await page.screenshot({ path: `${folder}/espace-vide-m.png` });
+
+  // Attestations : onglet visible et actif sur mobile, liens de téléchargement et de vérification
+  await page.goto(`${URL}?etat=attestations`, { waitUntil: "networkidle" });
+  await page.waitForTimeout(800);
+  const attestationTab = page.getByRole("tab", { name: /Mes attestations/ });
+  check(
+    "attestations : onglet présent et sélectionné",
+    (await attestationTab.count()) === 1 &&
+      (await attestationTab.getAttribute("aria-selected")) === "true",
+  );
+  const tabVisible = await page.evaluate(() => {
+    const list = document.querySelector('[role="tablist"]');
+    const active = list?.querySelector('[data-state="active"]');
+    if (!list || !active) return false;
+    const l = list.getBoundingClientRect();
+    const a = active.getBoundingClientRect();
+    return a.left >= l.left - 1 && a.right <= l.right + 1;
+  });
+  check("attestations : l'onglet actif reste visible sur mobile", tabVisible);
+  const pdfLinks = await page
+    .locator('a[href^="/api/attestations/"][href$="/pdf?download=1"]')
+    .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+  check(
+    "attestations : un lien PDF par attestation",
+    pdfLinks.length === 2 && pdfLinks[0].includes("RI-2026-K7M3QX"),
+    pdfLinks.join(" | "),
+  );
+  check(
+    "attestations : lien vers la page de vérification",
+    (await page.locator('a[href="/verification/RI-2026-K7M3QX"]').count()) === 1,
+  );
+  // Sans attestation, aucun onglet (compte vide et compte plein)
+  await page.goto(URL, { waitUntil: "networkidle" });
+  check(
+    "sans attestation : pas d'onglet « attestations »",
+    (await page.getByRole("tab", { name: /Mes attestations/ }).count()) === 0,
+  );
   await page.close();
 }
 

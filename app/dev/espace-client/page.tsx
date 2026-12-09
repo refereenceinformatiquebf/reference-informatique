@@ -91,12 +91,30 @@ const QUOTES: AccountQuote[] = [
   },
 ];
 
-type Etat = "plein" | "vide" | "mac" | "attente";
+const ATTESTATIONS = [
+  {
+    id: "a1",
+    code: "RI-2026-K7M3QX",
+    formation: "Excel de A à Z",
+    duration: "20 heures",
+    issuedOn: "2026-10-02",
+  },
+  {
+    id: "a2",
+    code: "RI-2026-P4N8TD",
+    formation:
+      "Pack de Formations Complètes : Excel, Word, PowerPoint, Access et IA",
+    duration: null,
+    issuedOn: "2026-08-20",
+  },
+];
+
+type Etat = "plein" | "vide" | "mac" | "attente" | "attestations";
 
 /**
  * L'espace client avec de fausses données (aucune connexion, aucune base).
- * ?etat=plein | vide | mac (dernier achat = licence Mac) | attente. Exclue de
- * la production.
+ * ?etat=plein | vide | mac (dernier achat = licence Mac) | attente |
+ * attestations (onglet des attestations). Exclue de la production.
  */
 export default async function EspaceClientFixture({
   searchParams,
@@ -106,7 +124,12 @@ export default async function EspaceClientFixture({
   if (process.env.NODE_ENV === "production") notFound();
   const { etat: raw, onglet } = await searchParams;
   const etat: Etat =
-    raw === "vide" || raw === "mac" || raw === "attente" ? raw : "plein";
+    raw === "vide" ||
+    raw === "mac" ||
+    raw === "attente" ||
+    raw === "attestations"
+      ? raw
+      : "plein";
 
   const access =
     etat === "vide"
@@ -117,14 +140,16 @@ export default async function EspaceClientFixture({
   const orders =
     etat === "vide"
       ? []
-      : etat === "plein" || etat === "mac"
+      : etat === "plein" || etat === "mac" || etat === "attestations"
         ? ORDERS.filter((order) => order.status !== "EN_ATTENTE")
         : ORDERS;
   const quotes = etat === "vide" ? [] : QUOTES;
   const tab =
-    onglet === "commandes" || onglet === "devis" || onglet === "profil"
-      ? onglet
-      : "formations";
+    etat === "attestations"
+      ? "attestations"
+      : onglet === "commandes" || onglet === "devis" || onglet === "profil"
+        ? onglet
+        : "formations";
 
   return (
     <div className="py-10 sm:py-14">
@@ -147,6 +172,7 @@ export default async function EspaceClientFixture({
           access={access}
           orders={orders}
           quotes={quotes}
+          attestations={etat === "attestations" ? ATTESTATIONS : []}
         />
       </Container>
     </div>

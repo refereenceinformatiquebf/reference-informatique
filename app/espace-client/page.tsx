@@ -5,6 +5,8 @@ import { getProduct, getVisibleProducts } from "@/lib/catalog/live";
 import { getVisitorCountry } from "@/lib/geo";
 import { rankRecommendations } from "@/lib/catalog/recommendations";
 import { accessLink, isLicenceDelivery } from "@/lib/account/summary";
+import { toIsoDay } from "@/lib/attestations/dates";
+import { listClientAttestations } from "@/lib/attestations/server";
 import { ProductCard } from "@/components/shop/product-card";
 import { Container, Eyebrow } from "@/components/ui/section";
 import { fr } from "@/lib/typography";
@@ -26,11 +28,12 @@ export default async function EspaceClientPage({
     onglet === "commandes" ||
     onglet === "devis" ||
     onglet === "profil" ||
+    onglet === "attestations" ||
     onglet === "formations"
       ? onglet
       : null;
 
-  const [accessRows, orders, quotes] = await Promise.all([
+  const [accessRows, orders, quotes, attestationRows] = await Promise.all([
     prisma.access.findMany({
       where: { profileId: profile.id },
       include: { product: true },
@@ -46,7 +49,15 @@ export default async function EspaceClientPage({
       include: { service: true },
       orderBy: { createdAt: "desc" },
     }),
+    listClientAttestations(profile),
   ]);
+  const attestations = attestationRows.map((row) => ({
+    id: row.id,
+    code: row.code,
+    formation: row.formation,
+    duration: row.duration,
+    issuedOn: toIsoDay(row.issuedOn),
+  }));
 
   // Une licence (Windows ou Mac) s'affiche et s'ouvre autrement qu'une formation (clé à
   // activer, pas de leçon) — déterminé via le catalogue (la base ne porte pas le mode de
@@ -113,6 +124,7 @@ export default async function EspaceClientPage({
           access={access}
           orders={orders}
           quotes={quotes}
+          attestations={attestations}
         />
 
         {recommendations.length > 0 ? (

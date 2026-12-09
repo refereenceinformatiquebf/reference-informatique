@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { IconChip } from "@/components/ui/section";
 import { IconWhatsapp } from "@/components/icons";
+import { formatCalendarDate } from "@/lib/attestations/dates";
 import { formatDate, formatMonthYear, formatPrice } from "@/lib/format";
 import { whatsappLink } from "@/lib/site";
 import { supportWhatsappLink } from "@/lib/support";
@@ -53,7 +54,16 @@ export type AccountQuote = {
   service: { name: string };
 };
 
-type Tab = "formations" | "commandes" | "devis" | "profil";
+export type AccountAttestation = {
+  id: string;
+  code: string;
+  formation: string;
+  duration: string | null;
+  /** Jour de délivrance, AAAA-MM-JJ (jamais décalé par un fuseau). */
+  issuedOn: string;
+};
+
+type Tab = "formations" | "commandes" | "devis" | "attestations" | "profil";
 
 type Props = {
   profile: AccountProfile;
@@ -62,6 +72,8 @@ type Props = {
   access: AccountAccess[];
   orders: AccountOrder[];
   quotes: AccountQuote[];
+  /** Attestations de participation valides du client (l'onglet n'existe que s'il y en a). */
+  attestations?: AccountAttestation[];
 };
 
 const DELIVERY_LABELS = {
@@ -76,8 +88,27 @@ export function EspaceClientTabs({
   access,
   orders,
   quotes,
+  attestations = [],
 }: Props) {
-  const [tab, setTab] = useState<Tab>(defaultTab);
+  const [tab, setTab] = useState<Tab>(
+    defaultTab === "attestations" && attestations.length === 0
+      ? "formations"
+      : defaultTab,
+  );
+  const listRef = useRef<HTMLDivElement>(null);
+  // Sur un petit écran la liste d'onglets défile : l'onglet actif reste visible
+  // (défilement horizontal de la liste seulement, jamais de la page).
+  useEffect(() => {
+    const list = listRef.current;
+    const active = list?.querySelector<HTMLElement>('[data-state="active"]');
+    if (!list || !active) return;
+    const left =
+      active.getBoundingClientRect().left -
+      list.getBoundingClientRect().left +
+      list.scrollLeft;
+    const target = left - (list.clientWidth - active.offsetWidth) / 2;
+    list.scrollTo({ left: Math.max(0, target), behavior: "smooth" });
+  }, [tab]);
   return (
     <>
       <AccountOverview
@@ -91,7 +122,7 @@ export function EspaceClientTabs({
         onValueChange={(value) => setTab(value as Tab)}
         className="mt-8"
       >
-        <TabsList aria-label="Sections de votre espace">
+        <TabsList ref={listRef} aria-label="Sections de votre espace">
           <TabsTrigger value="formations">
             Mes formations ({access.length})
           </TabsTrigger>
@@ -99,8 +130,50 @@ export function EspaceClientTabs({
             Mes commandes ({orders.length})
           </TabsTrigger>
           <TabsTrigger value="devis">Mes devis ({quotes.length})</TabsTrigger>
+          {attestations.length > 0 ? (
+            <TabsTrigger value="attestations">
+              Mes attestations ({attestations.length})
+            </TabsTrigger>
+          ) : null}
           <TabsTrigger value="profil">Mon profil</TabsTrigger>
         </TabsList>
+
+        {attestations.length > 0 ? (
+          <TabsContent value="attestations">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {attestations.map((item) => (
+                <div
+                  key={item.id}
+                  className="border-line bg-paper flex flex-col rounded-lg border p-5"
+                >
+                  <IconChip name="certificat" size={44} />
+                  <h3 className="font-display text-ink mt-4 text-[1.25rem] leading-tight">
+                    {item.formation}
+                  </h3>
+                  <p className="text-ink-faint mt-1.5 text-xs">
+                    Délivrée le {formatCalendarDate(item.issuedOn)}
+                    {item.duration ? ` · ${item.duration}` : ""}
+                  </p>
+                  <p className="text-ink-soft tabular mt-1 text-xs">
+                    Code : {item.code}
+                  </p>
+                  <div className="mt-5 flex flex-col gap-2">
+                    <Button asChild className="w-full">
+                      <a href={`/api/attestations/${item.code}/pdf?download=1`}>
+                        Télécharger (PDF)
+                      </a>
+                    </Button>
+                    <Button asChild variant="outline" className="w-full">
+                      <Link href={`/verification/${item.code}`}>
+                        Page de vérification
+                      </Link>
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </TabsContent>
+        ) : null}
 
         <TabsContent value="formations">
           {access.length === 0 ? (
