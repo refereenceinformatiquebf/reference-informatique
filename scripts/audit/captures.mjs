@@ -3,6 +3,8 @@
  *
  *   BASE_URL=http://localhost:3000 node scripts/audit/captures.mjs <dossier> [chemin ...]
  *
+ * FULL=1 : page entière (défilement compris).
+ *
  * Sans chemin : les pages publiques principales. Un chemin peut être
  * « nom=/chemin » pour choisir le nom du fichier.
  */
@@ -42,7 +44,10 @@ for (const { name, path } of entries) {
     try {
       await page.goto(BASE_URL + path, { waitUntil: "networkidle", timeout: 60000 });
       await page.waitForTimeout(500);
-      await page.screenshot({ path: `${folder}/${name}-${tag}.png` });
+      await page.screenshot({
+        path: `${folder}/${name}-${tag}.png`,
+        fullPage: process.env.FULL === "1",
+      });
       console.log(`capture ${name} ${tag}`);
     } catch (error) {
       console.log(`ÉCHEC ${name} ${tag} : ${error.message.slice(0, 80)}`);

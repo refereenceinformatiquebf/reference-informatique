@@ -474,6 +474,127 @@ export const IconCadeau = create(
   </>,
 );
 
+/* ============================ Administration ============================ */
+
+/** Tableau de bord : colonne haute + deux tuiles, point d'accent. */
+export const IconTableauDeBord = create(
+  "IconTableauDeBord",
+  <>
+    <rect x="3.5" y="3.5" width="7.5" height="17" rx="2" />
+    <rect x="13" y="3.5" width="7.5" height="7" rx="2" />
+    <Dot cx={16.75} cy={16.5} r={1.6} />
+  </>,
+);
+
+/** Commande : ticket de caisse, ligne d'accent. */
+export const IconCommande = create(
+  "IconCommande",
+  <>
+    <path d="M6 3.5h12v17l-2.4-1.7-2.3 1.7-2.3-1.7-2.3 1.7L6 18.8V3.5Z" />
+    <path d="M9.3 8.5h5.4" />
+    <Accent d="M9.3 12h3" />
+  </>,
+);
+
+/** Clients : deux silhouettes, arc d'accent. */
+export const IconGroupe = create(
+  "IconGroupe",
+  <>
+    <circle cx={9} cy={8.6} r={3.2} />
+    <path d="M3 19.5c.7-3.2 3-5 6-5s5.3 1.8 6 5" />
+    <Accent d="M16 5.6a3 3 0 0 1 0 5.6M17.2 14.8c1.8.6 3 2.2 3.4 4.4" />
+  </>,
+);
+
+/** Accès / licences : clé, centre d'accent. */
+export const IconCle = create(
+  "IconCle",
+  <>
+    <circle cx={8} cy={15.5} r={4} />
+    <path d="m11 12.6 8.5-8.5M16.2 7.4l2.2 2.2" />
+    <Dot cx={8} cy={15.5} r={1.2} />
+  </>,
+);
+
+/** Statistiques : axes et barres, dernière barre d'accent. */
+export const IconGraphique = create(
+  "IconGraphique",
+  <>
+    <path d="M4 4v16h16" />
+    <path d="M8 15.5v-3.5M12.5 15.5V8.5" />
+    <Accent d="M17 15.5v-6" />
+  </>,
+);
+
+/** Paramètres : deux curseurs, un bouton d'accent. */
+export const IconReglages = create(
+  "IconReglages",
+  <>
+    <path d="M4 8h9M17 8h3M4 16h3M11 16h9" />
+    <circle cx={15} cy={8} r={2} />
+    <circle cx={9} cy={16} r={2} stroke={ACCENT} />
+  </>,
+);
+
+/** Journal : carnet et lignes, puce d'accent. */
+export const IconJournal = create(
+  "IconJournal",
+  <>
+    <rect x="5" y="3.5" width="14" height="17" rx="2" />
+    <path d="M9 8.5h6M9 12h6" />
+    <Dot cx={9.8} cy={16} r={1.2} />
+  </>,
+);
+
+/** État du système : pouls, dernier battement d'accent. */
+export const IconPouls = create(
+  "IconPouls",
+  <>
+    <path d="M3 12h3.6l2.2-5.5 3.6 11 2.2-5.5H17" />
+    <Accent d="M17 11.9h4" />
+  </>,
+);
+
+/** Message : bulle de discussion, deuxième ligne d'accent. */
+export const IconMessage = create(
+  "IconMessage",
+  <>
+    <path d="M4 6.2A2.2 2.2 0 0 1 6.2 4h11.6A2.2 2.2 0 0 1 20 6.2v8.6a2.2 2.2 0 0 1-2.2 2.2H11l-4.6 3.5V17h-.2A2.2 2.2 0 0 1 4 14.8V6.2Z" />
+    <path d="M8.5 9h7" />
+    <Accent d="M8.5 12.4h4" />
+  </>,
+);
+
+/** Cloche : alertes à traiter, point d'accent. */
+export const IconCloche = create(
+  "IconCloche",
+  <>
+    <path d="M6.2 16.4V11a5.8 5.8 0 0 1 11.6 0v5.4l1.7 2H4.5l1.7-2Z" />
+    <path d="M10 20.8a2.2 2.2 0 0 0 4 0" />
+    <Dot cx={18} cy={5.6} r={1.6} />
+  </>,
+);
+
+/** Portefeuille : solde et encaissements, fermoir d'accent. */
+export const IconPortefeuille = create(
+  "IconPortefeuille",
+  <>
+    <path d="M4 8V6.5A2.5 2.5 0 0 1 6.5 4H17.5v4" />
+    <rect x="4" y="8" width="16.5" height="11.5" rx="2.5" />
+    <Dot cx={16.2} cy={13.75} r={1.2} />
+  </>,
+);
+
+/** Calendrier : périodes, jour d'accent. */
+export const IconCalendrier = create(
+  "IconCalendrier",
+  <>
+    <rect x="4" y="5.5" width="16" height="14.5" rx="2.5" />
+    <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
+    <Dot cx={8.8} cy={14.6} r={1.2} />
+  </>,
+);
+
 /* ======================== Fonctionnelles d'interface ======================== */
 /* Pas d'accent : ces icônes doivent rester instantanément reconnaissables. */
 
@@ -520,4 +641,19 @@ export const IconAlerte = create(
 export const IconLienExterne = create(
   "IconLienExterne",
   <path d="M13.5 4.5h6v6M19.5 4.5l-8 8M17 14v4.2a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 18.2V8.8A1.8 1.8 0 0 1 5.8 7H10" />,
+);
+
+export const IconTendance = create(
+  "IconTendance",
+  <path d="m4 16 5-5 3.5 3.5L20 7M15 7h5v5" />,
+);
+
+export const IconFiltre = create(
+  "IconFiltre",
+  <path d="M4 6h16l-6.2 7.2V19l-3.6-1.6v-4.2L4 6Z" />,
+);
+
+export const IconDeconnexion = create(
+  "IconDeconnexion",
+  <path d="M14 4.5h3.8a1.7 1.7 0 0 1 1.7 1.7v11.6a1.7 1.7 0 0 1-1.7 1.7H14M10 8l-4 4 4 4M6 12h9" />,
 );
