@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { OrderLines } from "@/components/admin/order-lines";
 import {
   IconCloche,
   IconCommande,
@@ -14,6 +15,11 @@ import {
 import {
   ActionButton,
   AdminHeader,
+  Facts,
+  FilterBar,
+  FilterField,
+  Pager,
+  fieldClass,
   EmptyState,
   ListRow,
   ListRows,
@@ -255,6 +261,88 @@ export default function AdminKitFixturesPage() {
                 },
               ]}
             />
+          </Panel>
+
+          <Panel title="Barre de filtres, pagination et fiche de détail">
+            <FilterBar action="#" resetHref="#">
+              <FilterField label="Recherche" className="min-w-56 flex-1">
+                <input
+                  name="q"
+                  placeholder="Nom, email, téléphone, référence…"
+                  className={fieldClass}
+                />
+              </FilterField>
+              <FilterField label="Statut">
+                <select name="statut" className={fieldClass}>
+                  <option value="">Tous</option>
+                  <option>Payé</option>
+                </select>
+              </FilterField>
+              <FilterField label="Du">
+                <input type="date" name="du" className={fieldClass} />
+              </FilterField>
+            </FilterBar>
+            <Facts
+              items={[
+                { label: "Client", value: "Awa Traoré" },
+                { label: "Téléphone", value: "+226 70 12 34 56" },
+                { label: "Pays", value: "Burkina Faso" },
+                {
+                  label: "Adresse e-mail",
+                  value:
+                    "une-adresse-e-mail-tres-longue-pour-tester@exemple-de-domaine-long.com",
+                },
+              ]}
+            />
+            <Pager
+              page={2}
+              pageCount={5}
+              basePath="#"
+              params={{ q: "awa" }}
+              total={112}
+            />
+          </Panel>
+
+          <Panel title="Liste des commandes (tableau glissant)">
+            <OrderLines
+              rows={[
+                {
+                  id: "1",
+                  clientName: "Awa Traoré",
+                  productName: "Pack Windows 11 & Office 365 à vie",
+                  quantity: 1,
+                  amount: 4000,
+                  status: "PAYE",
+                  channel: "BOUTIQUE",
+                  createdAt: new Date(),
+                  paidAt: new Date(),
+                  manual: false,
+                  deliveryStatus: null,
+                },
+                {
+                  id: "2",
+                  clientName: "Ibrahim Ouédraogo",
+                  productName: "Pack Office 2024 Mac à vie",
+                  quantity: 1,
+                  amount: 5000,
+                  status: "EN_ATTENTE",
+                  channel: "WHATSAPP",
+                  createdAt: new Date(),
+                  paidAt: null,
+                  manual: false,
+                  deliveryStatus: null,
+                  whatsappUrl: "https://wa.me/22670123456",
+                },
+              ]}
+            />
+            <div className="mt-4">
+              <ResponsiveTable
+                rows={[]}
+                rowKey={() => "x"}
+                columns={[{ header: "Client", cell: () => null }]}
+                empty="Aucune commande ne correspond à ces filtres."
+              />
+            </div>
           </Panel>
 
           <Panel title="Groupe vide">

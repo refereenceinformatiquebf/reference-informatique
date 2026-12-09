@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
 import {
+  ActionButton,
   AdminHeader,
   FilterBar,
   FilterField,
@@ -12,13 +12,13 @@ import {
   paramText,
 } from "@/components/admin/ui";
 import { AdminAction } from "@/components/admin/admin-action";
-import { Button } from "@/components/ui/button";
 import { prisma } from "@/lib/prisma/client";
 import { getAdminProducts } from "@/lib/catalog/live";
 import { PRODUCT_KINDS } from "@/lib/catalog/kinds";
 import { PRODUCT_KIND_VALUES } from "@/lib/catalog/types";
 import { formatPrice } from "@/lib/format";
 import { setProductActiveAction } from "@/lib/actions/admin/products";
+import { IconPlus } from "@/components/icons";
 
 export const metadata: Metadata = { title: "Produits" };
 export const dynamic = "force-dynamic";
@@ -66,9 +66,13 @@ export default async function AdminProductsPage({
         title="Produits"
         subtitle={`${entries.length} produits, dont ${entries.filter((entry) => !entry.active).length} masqué(s). Un changement de prix ou de texte est visible sur le site tout de suite.`}
         actions={
-          <Button asChild size="sm">
-            <Link href="/admin/produits/nouveau">Ajouter un produit</Link>
-          </Button>
+          <ActionButton
+            href="/admin/produits/nouveau"
+            variant="primary"
+            icon={<IconPlus />}
+          >
+            Ajouter un produit
+          </ActionButton>
         }
       />
 

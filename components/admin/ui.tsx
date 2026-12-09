@@ -1,7 +1,12 @@
 import Link from "next/link";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
-import { IconFleche, IconPlus, IconTendance } from "@/components/icons";
+import {
+  IconFleche,
+  IconPlus,
+  IconRecherche,
+  IconTendance,
+} from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 /**
@@ -16,7 +21,13 @@ import { cn } from "@/lib/utils";
 
 /* ============================== Boutons ============================== */
 
-type ActionVariant = "primary" | "secondary" | "ghost" | "danger";
+type ActionVariant =
+  | "primary"
+  | "secondary"
+  | "ghost"
+  | "danger"
+  /** Vert WhatsApp : réservé aux actions WhatsApp. */
+  | "whatsapp";
 
 /** Classes d'un bouton d'action : réutilisable sur un <button> ou un <Link>. */
 export function actionButtonClass({
@@ -40,7 +51,9 @@ export function actionButtonClass({
     variant === "ghost" &&
       "text-ink-soft hover:bg-paper-raised hover:text-brand-text",
     variant === "danger" &&
-      "border-danger text-danger-text hover:bg-danger-bg border bg-paper",
+      "border-danger text-danger-text hover:bg-danger-bg bg-paper border",
+    variant === "whatsapp" &&
+      "bg-green-600 text-white hover:scale-[1.02] hover:brightness-110 active:scale-100",
     fullWidth && "w-full",
     className,
   );
@@ -62,7 +75,13 @@ type ActionButtonProps = {
 export function ActionButton(
   props: ActionButtonProps &
     (
-      | ({ href: string } & { type?: never; disabled?: never })
+      | ({
+          href: string;
+          /** Lien classique (<a>) : téléchargement de fichier, autre site. */
+          plain?: boolean;
+          download?: boolean;
+          newTab?: boolean;
+        } & { type?: never; disabled?: never })
       | ({ href?: undefined } & Pick<
           ButtonHTMLAttributes<HTMLButtonElement>,
           "type" | "disabled" | "name" | "value" | "form" | "formAction"
@@ -78,6 +97,19 @@ export function ActionButton(
     </>
   );
   if (props.href !== undefined) {
+    if (props.plain || props.download || props.newTab) {
+      return (
+        <a
+          href={props.href}
+          className={classes}
+          download={props.download || undefined}
+          target={props.newTab ? "_blank" : undefined}
+          rel={props.newTab ? "noopener noreferrer" : undefined}
+        >
+          {content}
+        </a>
+      );
+    }
     return (
       <Link href={props.href} className={classes}>
         {content}
@@ -599,9 +631,13 @@ export function ResponsiveTable<T>({
 }) {
   if (rows.length === 0) {
     return (
-      <p className="border-line bg-paper text-ink-soft rounded-2xl border px-4 py-10 text-center text-sm">
-        {empty}
-      </p>
+      <div className="border-line bg-paper rounded-2xl border">
+        <EmptyState
+          icon={<IconRecherche />}
+          title={empty}
+          description="Essayez de retirer un filtre ou de chercher autrement."
+        />
+      </div>
     );
   }
   return (

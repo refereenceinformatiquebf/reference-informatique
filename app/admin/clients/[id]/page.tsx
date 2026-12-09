@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
+  ActionButton,
   AdminHeader,
   Facts,
   Panel,
@@ -11,7 +11,6 @@ import {
 } from "@/components/admin/ui";
 import { AdminAction } from "@/components/admin/admin-action";
 import { NoteForm } from "@/components/admin/note-form";
-import { Button } from "@/components/ui/button";
 import { prisma } from "@/lib/prisma/client";
 import { formatDate, formatDateTime, formatPrice } from "@/lib/format";
 import { ORDER_STATUS_LABELS } from "@/lib/status-labels";
@@ -22,6 +21,7 @@ import { revokeAccessAction } from "@/lib/actions/admin/access";
 import { GrantAccessForm } from "../../acces/grant-access-form";
 import { getAdminProducts } from "@/lib/catalog/live";
 import { optionsFrom } from "@/lib/admin/product-options";
+import { IconPlus, IconWhatsapp } from "@/components/icons";
 
 export const metadata: Metadata = { title: "Client" };
 export const dynamic = "force-dynamic";
@@ -61,34 +61,33 @@ export default async function AdminClientDetailPage({
         actions={
           <>
             {profile.phone ? (
-              <Button asChild variant="whatsapp" size="sm">
-                <a
-                  href={whatsappLinkTo(
-                    profile.phone,
-                    `Bonjour ${profile.name.split(" ")[0]}, `,
-                    profile.country,
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  WhatsApp
-                </a>
-              </Button>
+              <ActionButton
+                href={whatsappLinkTo(
+                  profile.phone,
+                  `Bonjour ${profile.name.split(" ")[0]}, `,
+                  profile.country,
+                )}
+                newTab
+                variant="whatsapp"
+                icon={<IconWhatsapp />}
+              >
+                WhatsApp
+              </ActionButton>
             ) : null}
             {profile.email ? (
-              <Button asChild variant="outline" size="sm">
-                <Link
-                  href={`/admin/commandes/nouvelle?email=${encodeURIComponent(profile.email)}`}
-                >
-                  Créer une commande
-                </Link>
-              </Button>
+              <ActionButton
+                href={`/admin/commandes/nouvelle?email=${encodeURIComponent(profile.email)}`}
+                variant="primary"
+                icon={<IconPlus />}
+              >
+                Créer une commande
+              </ActionButton>
             ) : null}
           </>
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex flex-col gap-6">
           <Panel title={`Commandes (${profile.orders.length})`}>
             <ResponsiveTable

@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { AdminHeader, Facts, Panel, StatusBadge } from "@/components/admin/ui";
+import {
+  ActionButton,
+  AdminHeader,
+  Facts,
+  Panel,
+  StatusBadge,
+} from "@/components/admin/ui";
 import { NoteForm } from "@/components/admin/note-form";
 import { ReplyForm } from "@/components/admin/reply-form";
 import { SelectAction } from "@/components/admin/select-action";
-import { Button } from "@/components/ui/button";
 import { prisma } from "@/lib/prisma/client";
 import { formatDateTime } from "@/lib/format";
 import { QUOTE_STATUS_LABELS } from "@/lib/status-labels";
@@ -14,6 +19,7 @@ import {
   saveQuoteNoteAction,
   setQuoteStatusAction,
 } from "@/lib/actions/admin/quotes";
+import { IconWhatsapp } from "@/components/icons";
 
 export const metadata: Metadata = { title: "Demande de devis" };
 export const dynamic = "force-dynamic";
@@ -47,23 +53,22 @@ export default async function AdminQuoteDetailPage({
         actions={
           <>
             <StatusBadge label={status.label} variant={status.variant} />
-            <Button asChild variant="whatsapp" size="sm">
-              <a
-                href={whatsappLinkTo(
-                  quote.phone,
-                  `Bonjour ${first}, c'est ${SITE.name} au sujet de votre demande « ${quote.service.name} ».`,
-                )}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                WhatsApp
-              </a>
-            </Button>
+            <ActionButton
+              href={whatsappLinkTo(
+                quote.phone,
+                `Bonjour ${first}, c'est ${SITE.name} au sujet de votre demande « ${quote.service.name} ».`,
+              )}
+              newTab
+              variant="whatsapp"
+              icon={<IconWhatsapp />}
+            >
+              WhatsApp
+            </ActionButton>
           </>
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex flex-col gap-6">
           <Panel title="La demande">
             <p className="text-ink text-sm leading-relaxed whitespace-pre-wrap">

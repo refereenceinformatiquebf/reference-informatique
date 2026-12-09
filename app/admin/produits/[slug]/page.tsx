@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AdminHeader, Panel } from "@/components/admin/ui";
+import { ActionButton, AdminHeader, Panel } from "@/components/admin/ui";
 import { AdminAction } from "@/components/admin/admin-action";
-import { Button } from "@/components/ui/button";
 import { ProductEditor } from "../product-editor";
 import { LessonUpload } from "./lesson-upload";
 import { prisma } from "@/lib/prisma/client";
@@ -17,6 +15,7 @@ import {
   restoreProductDefaultsAction,
 } from "@/lib/actions/admin/products";
 import { formatDateTime, formatPrice } from "@/lib/format";
+import { IconLienExterne } from "@/components/icons";
 
 export const metadata: Metadata = { title: "Modifier un produit" };
 export const dynamic = "force-dynamic";
@@ -77,11 +76,14 @@ export default async function AdminProductPage({
         }
         actions={
           active ? (
-            <Button asChild variant="outline" size="sm">
-              <Link href={productPath(product.slug)} target="_blank">
-                Voir la fiche
-              </Link>
-            </Button>
+            <ActionButton
+              href={productPath(product.slug)}
+              newTab
+              variant="secondary"
+              icon={<IconLienExterne />}
+            >
+              Voir la fiche
+            </ActionButton>
           ) : undefined
         }
       />

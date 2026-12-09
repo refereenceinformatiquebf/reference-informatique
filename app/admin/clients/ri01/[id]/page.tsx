@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import {
+  ActionButton,
   AdminHeader,
   Facts,
   Panel,
@@ -18,6 +19,7 @@ import {
 } from "@/lib/legacy/display";
 import { SITE } from "@/lib/site";
 import { saveLegacyNoteAction } from "@/lib/actions/admin/clients";
+import { IconWhatsapp } from "@/components/icons";
 
 export const metadata: Metadata = { title: "Client RI01" };
 export const dynamic = "force-dynamic";
@@ -48,23 +50,22 @@ export default async function AdminLegacyClientPage({
         subtitle={`${client.code}${client.signedUpAt ? ` · inscrit sur l'ancien site le ${formatDate(client.signedUpAt)}` : ""}`}
         actions={
           client.phone ? (
-            <Button asChild variant="whatsapp" size="sm">
-              <a
-                href={whatsappLinkTo(
-                  client.phone,
-                  `Bonjour ${first}, c'est ${SITE.name}.`,
-                )}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                WhatsApp
-              </a>
-            </Button>
+            <ActionButton
+              href={whatsappLinkTo(
+                client.phone,
+                `Bonjour ${first}, c'est ${SITE.name}.`,
+              )}
+              newTab
+              variant="whatsapp"
+              icon={<IconWhatsapp />}
+            >
+              WhatsApp
+            </ActionButton>
           ) : undefined
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex flex-col gap-6">
           <Panel title={`Achats sur l'ancien site (${purchases.length})`}>
             <ResponsiveTable

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import {
+  ActionButton,
   AdminHeader,
   FilterBar,
   FilterField,
@@ -13,11 +14,11 @@ import {
   pageParam,
   paramText,
 } from "@/components/admin/ui";
-import { Button } from "@/components/ui/button";
 import { prisma } from "@/lib/prisma/client";
 import { formatDateTime } from "@/lib/format";
 import { QUOTE_STATUS_LABELS } from "@/lib/status-labels";
 import { getAllServices } from "@/lib/catalog/live";
+import { IconTelecharger } from "@/components/icons";
 
 export const metadata: Metadata = { title: "Devis" };
 export const dynamic = "force-dynamic";
@@ -70,12 +71,14 @@ export default async function AdminQuotesPage({
         title="Demandes de devis"
         subtitle={`${total} demande${total > 1 ? "s" : ""}.`}
         actions={
-          <Button asChild variant="outline" size="sm">
-            {/* Téléchargement de fichier : un lien classique est voulu. */}
-            <a href="/admin/export/devis" download>
-              Exporter en CSV
-            </a>
-          </Button>
+          <ActionButton
+            href="/admin/export/devis"
+            download
+            variant="secondary"
+            icon={<IconTelecharger />}
+          >
+            Exporter en CSV
+          </ActionButton>
         }
       />
 

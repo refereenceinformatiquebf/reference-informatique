@@ -4,8 +4,8 @@ import type { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma/client";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
+  ActionButton,
   AdminHeader,
   FilterBar,
   FilterField,
@@ -27,6 +27,7 @@ import {
 import { formatDate, formatPrice } from "@/lib/format";
 import { SITE } from "@/lib/site";
 import { displayPhone } from "@/lib/phone";
+import { IconTelecharger } from "@/components/icons";
 
 export const metadata: Metadata = { title: "Clients" };
 export const dynamic = "force-dynamic";
@@ -57,13 +58,14 @@ export default async function AdminClientsPage({
         title="Clients"
         subtitle={`Les comptes du site, et le groupe ${BATCH} : les clients de l'ancien site, en simples fiches de suivi sans compte de connexion.`}
         actions={
-          <Button asChild variant="outline" size="sm">
-            <a
-              href={`/admin/export/${group === "ri01" ? "clients-ri01" : "clients"}`}
-            >
-              Exporter en CSV
-            </a>
-          </Button>
+          <ActionButton
+            href={`/admin/export/${group === "ri01" ? "clients-ri01" : "clients"}`}
+            download
+            variant="secondary"
+            icon={<IconTelecharger />}
+          >
+            Exporter en CSV
+          </ActionButton>
         }
       />
 

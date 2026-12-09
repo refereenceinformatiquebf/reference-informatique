@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AdminAction } from "@/components/admin/admin-action";
-import { StatusBadge } from "@/components/admin/ui";
-import { IconWhatsapp } from "@/components/icons";
+import { EmptyState, StatusBadge } from "@/components/admin/ui";
+import { IconCommande, IconWhatsapp } from "@/components/icons";
 import { validateOrderManuallyAction } from "@/lib/actions/admin/orders";
 import { formatPrice, formatShortDateTime } from "@/lib/format";
 import { ORDER_STATUS_LABELS } from "@/lib/status-labels";
@@ -53,13 +53,13 @@ export function OrderLines({
 }) {
   if (rows.length === 0) {
     return (
-      <p className="border-line bg-paper text-ink-soft rounded-xl border px-4 py-10 text-center text-sm">
-        {empty}
-      </p>
+      <div className="border-line bg-paper rounded-2xl border">
+        <EmptyState icon={<IconCommande />} title={empty} />
+      </div>
     );
   }
   return (
-    <div className="border-line bg-paper shadow-card overflow-hidden rounded-xl border">
+    <div className="border-line bg-paper shadow-card overflow-hidden rounded-2xl border">
       <div className="relative overflow-x-auto overscroll-x-contain">
         <table className="w-full text-sm">
           <thead className="bg-paper-raised text-ink-faint">

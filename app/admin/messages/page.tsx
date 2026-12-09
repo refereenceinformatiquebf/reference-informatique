@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import {
+  ActionButton,
   AdminHeader,
   FilterBar,
   FilterField,
@@ -23,6 +24,7 @@ import {
   replyToMessageAction,
   setMessageHandledAction,
 } from "@/lib/actions/admin/messages";
+import { IconTelecharger } from "@/components/icons";
 
 export const metadata: Metadata = { title: "Messages" };
 export const dynamic = "force-dynamic";
@@ -76,12 +78,14 @@ export default async function AdminMessagesPage({
         title="Messages"
         subtitle={`${pending} message${pending > 1 ? "s" : ""} à traiter. Ce sont les questions envoyées depuis la page Contact.`}
         actions={
-          <Button asChild variant="outline" size="sm">
-            {/* Téléchargement de fichier : un lien classique est voulu. */}
-            <a href="/admin/export/messages" download>
-              Exporter en CSV
-            </a>
-          </Button>
+          <ActionButton
+            href="/admin/export/messages"
+            download
+            variant="secondary"
+            icon={<IconTelecharger />}
+          >
+            Exporter en CSV
+          </ActionButton>
         }
       />
 
