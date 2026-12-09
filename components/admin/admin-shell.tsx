@@ -21,10 +21,13 @@ export function AdminShell({
   admin,
   signOutAction,
   activePath,
+  space = "admin",
   children,
 }: {
   /** Adresse considérée comme courante (fixtures uniquement). */
   activePath?: string;
+  /** « assistant » : espace réduit du mini-administrateur (voir lib/assistant/). */
+  space?: "admin" | "assistant";
   groups: AdminNavGroup[];
   alerts: AdminAlert[];
   mode: PaymentMode;
@@ -45,7 +48,7 @@ export function AdminShell({
 
       <aside className="border-sidebar-line bg-sidebar hidden border-r lg:sticky lg:top-0 lg:block lg:h-dvh lg:overflow-y-auto">
         <div className="p-4">
-          <SidebarBody groups={groups} activePath={activePath} />
+          <SidebarBody groups={groups} activePath={activePath} space={space} />
         </div>
       </aside>
 
@@ -70,6 +73,7 @@ export function AdminShell({
             <SidebarBody
               groups={groups}
               activePath={activePath}
+              space={space}
               onNavigate={() => setMenuOpen(false)}
             />
           </Dialog.Content>
@@ -83,6 +87,7 @@ export function AdminShell({
           admin={admin}
           signOutAction={signOutAction}
           onOpenMenu={() => setMenuOpen(true)}
+          space={space}
         />
         <main
           id="contenu"

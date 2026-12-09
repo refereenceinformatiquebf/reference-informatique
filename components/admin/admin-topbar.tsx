@@ -164,10 +164,12 @@ function ProfileMenu({
   name,
   email,
   signOutAction,
+  space,
 }: {
   name: string;
   email: string;
   signOutAction: () => Promise<void>;
+  space: "admin" | "assistant";
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   return (
@@ -215,7 +217,7 @@ function ProfileMenu({
                 </span>
               ) : null}
               <span className="text-brand-text mt-1 block text-xs font-medium">
-                Administrateur
+                {space === "assistant" ? "Assistant" : "Administrateur"}
               </span>
             </DropdownMenu.Label>
             <DropdownMenu.Item className={menuItemClass} asChild>
@@ -224,12 +226,14 @@ function ProfileMenu({
                 Voir le site
               </Link>
             </DropdownMenu.Item>
-            <DropdownMenu.Item className={menuItemClass} asChild>
-              <Link href="/espace-client">
-                <IconUtilisateur size={20} className="text-ink-soft" />
-                Mon espace client
-              </Link>
-            </DropdownMenu.Item>
+            {space === "admin" ? (
+              <DropdownMenu.Item className={menuItemClass} asChild>
+                <Link href="/espace-client">
+                  <IconUtilisateur size={20} className="text-ink-soft" />
+                  Mon espace client
+                </Link>
+              </DropdownMenu.Item>
+            ) : null}
             <DropdownMenu.Separator className="bg-line my-1 h-px" />
             <DropdownMenu.Item
               className={cn(menuItemClass, "text-danger-text font-medium")}
@@ -298,14 +302,18 @@ export function AdminTopbar({
   admin,
   signOutAction,
   onOpenMenu,
+  space = "admin",
 }: {
   alerts: AdminAlert[];
   mode: PaymentMode;
   admin: { name: string; email: string };
   signOutAction: () => Promise<void>;
   onOpenMenu: () => void;
+  /** « assistant » : ni recherche globale (elle ouvre /admin), ni pastille LIVE/TEST. */
+  space?: "admin" | "assistant";
 }) {
   const [searchOpen, setSearchOpen] = useState(false);
+  const isAdmin = space === "admin";
   return (
     <header className="border-line bg-paper/95 sticky top-0 z-30 border-b backdrop-blur">
       <div className="flex min-h-16 items-center gap-1 px-3 sm:gap-2 sm:px-6 lg:px-8">
@@ -318,31 +326,40 @@ export function AdminTopbar({
           <IconMenu size={22} />
         </button>
 
-        <div className="hidden max-w-xl flex-1 md:block">
-          <SearchForm id="admin-search" />
-        </div>
+        {isAdmin ? (
+          <div className="hidden max-w-xl flex-1 md:block">
+            <SearchForm id="admin-search" />
+          </div>
+        ) : null}
 
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
-          <button
-            type="button"
-            onClick={() => setSearchOpen((value) => !value)}
-            aria-expanded={searchOpen}
-            aria-controls="admin-search-mobile"
-            aria-label={searchOpen ? "Fermer la recherche" : "Rechercher"}
-            className="text-ink-soft hover:bg-paper-raised flex size-11 shrink-0 items-center justify-center rounded-full md:hidden"
-          >
-            {searchOpen ? <IconCroix size={22} /> : <IconRecherche size={22} />}
-          </button>
-          <ModePill mode={mode} />
+          {isAdmin ? (
+            <button
+              type="button"
+              onClick={() => setSearchOpen((value) => !value)}
+              aria-expanded={searchOpen}
+              aria-controls="admin-search-mobile"
+              aria-label={searchOpen ? "Fermer la recherche" : "Rechercher"}
+              className="text-ink-soft hover:bg-paper-raised flex size-11 shrink-0 items-center justify-center rounded-full md:hidden"
+            >
+              {searchOpen ? (
+                <IconCroix size={22} />
+              ) : (
+                <IconRecherche size={22} />
+              )}
+            </button>
+          ) : null}
+          {isAdmin ? <ModePill mode={mode} /> : null}
           <Bell alerts={alerts} />
           <ProfileMenu
             name={admin.name}
             email={admin.email}
             signOutAction={signOutAction}
+            space={space}
           />
         </div>
       </div>
-      {searchOpen ? (
+      {isAdmin && searchOpen ? (
         <div id="admin-search-mobile" className="px-3 pb-3 md:hidden">
           <SearchForm
             id="admin-search-m"

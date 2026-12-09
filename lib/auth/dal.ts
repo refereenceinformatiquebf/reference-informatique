@@ -3,6 +3,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma/client";
+import { homeFor } from "@/lib/auth/access";
 
 /**
  * Data Access Layer — point d'entrée unique pour vérifier une session côté
@@ -83,11 +84,26 @@ export const MFA_VERIFY_PATH = "/connexion/verification";
 export async function requireAdmin() {
   const profile = await requireProfile();
   if (profile.role !== "ADMIN") {
-    redirect("/espace-client");
+    // Un assistant est renvoyé vers son espace, un client vers le sien.
+    redirect(homeFor(profile.role));
   }
   const assurance = await getAdminAssurance();
   if (assurance.enrolled && !assurance.verified) {
     redirect(`${MFA_VERIFY_PATH}?next=/admin`);
+  }
+  return profile;
+}
+
+/**
+ * À appeler dans toute page/action de /assistant. Seul le rôle ASSISTANT passe :
+ * un administrateur ou un client est renvoyé chez lui. Pas de double
+ * authentification pour l'assistant : il ne voit aucune donnée sensible hors de
+ * son périmètre (voir lib/assistant/).
+ */
+export async function requireAssistant() {
+  const profile = await requireProfile();
+  if (profile.role !== "ASSISTANT") {
+    redirect(homeFor(profile.role));
   }
   return profile;
 }

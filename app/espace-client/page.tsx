@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma/client";
 import { requireProfile } from "@/lib/auth/dal";
 import { getProduct, getVisibleProducts } from "@/lib/catalog/live";
@@ -22,6 +23,8 @@ export default async function EspaceClientPage({
   searchParams,
 }: PageProps<"/espace-client">) {
   const profile = await requireProfile();
+  // L'assistant travaille dans son propre espace.
+  if (profile.role === "ASSISTANT") redirect("/assistant");
   const { bienvenue, onglet } = await searchParams;
   const isWelcome = bienvenue === "1";
   const requestedTab =

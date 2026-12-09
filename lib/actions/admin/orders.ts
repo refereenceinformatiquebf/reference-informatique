@@ -15,8 +15,8 @@ import {
   updateDeliveryStatus,
 } from "@/lib/orders";
 import { getProduct } from "@/lib/catalog/live";
-import { ensureProductRow } from "@/lib/catalog/db-sync";
-import { shippingSchema, MAX_KEY_QUANTITY } from "@/lib/validations/order";
+import { createManualOrder } from "@/lib/manual-order";
+import { MAX_KEY_QUANTITY } from "@/lib/validations/order";
 import {
   getSaspaySessionStatus,
   isSaspaySessionPaid,
@@ -24,12 +24,11 @@ import {
 import { syncSaspayOrder } from "@/lib/payments/saspay-sync";
 import { sendPaymentConfirmation } from "@/lib/email/send";
 import { sendManualFallbackEmail } from "@/lib/email/manual-fallback";
-import { newAccessToken, trackingUrlFor } from "@/lib/checkout/access";
+import { trackingUrlFor } from "@/lib/checkout/access";
 import { remindOrder } from "@/lib/checkout/reminders";
 import { sendLinksForOrder } from "@/lib/checkout/links";
 import { findAuthUser, normalizeEmail } from "@/lib/auth/email-links";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { ensureAccount } from "@/lib/checkout/buyer";
 import { loginLinkSchema } from "@/lib/validations/auth";
 
 function refresh(orderId?: string) {
@@ -449,87 +448,39 @@ export async function createManualOrderAction(
   }
   const data = parsed.data;
 
-  // Aucun compte à créer d'avance : un client qui n'a jamais commandé reçoit
-  // un compte sans mot de passe (il se connecte ensuite avec son seul email).
-  const { profile, createdAccount } = await ensureAccount({
-    email: data.clientEmail,
-  });
-
-  const product = await getProduct(data.productSlug);
-  if (!product)
-    return {
-      ok: false,
-      message: "Ce produit n'est pas (ou plus) au catalogue.",
-      errors: { productSlug: ["Produit introuvable."] },
-    };
-
-  const physical = product.delivery === "cle-physique";
-  let shipping: { city: string; address: string; phone: string } | null = null;
-  if (physical) {
-    const parsedShipping = shippingSchema.safeParse({
-      city: formData.get("city"),
-      address: formData.get("address"),
-      phone: formData.get("phone"),
-    });
-    if (!parsedShipping.success) {
-      return {
-        ok: false,
-        message: "L'adresse de livraison est obligatoire pour une clé USB.",
-        errors: parsedShipping.error.flatten().fieldErrors,
-      };
-    }
-    shipping = parsedShipping.data;
-  }
-
-  const productRow = await ensureProductRow(product.slug);
-  if (!productRow) return { ok: false, message: "Produit indisponible." };
-
-  const quantity = physical ? data.quantity : 1;
-  const order = await prisma.order.create({
-    data: {
-      profileId: profile.id,
-      productId: productRow.id,
-      amount: product.price * quantity,
-      unitPrice: product.price,
-      quantity,
-      channel: "WHATSAPP",
-      paymentProvider: "WHATSAPP_MANUAL",
-      status: "EN_ATTENTE",
-      manual: true,
-      accessToken: newAccessToken(),
-      shippingCity: shipping?.city,
-      shippingAddress: shipping?.address,
-      shippingPhone: shipping?.phone,
+  const result = await createManualOrder({
+    creator: {
+      id: admin.id,
+      email: admin.email,
+      name: admin.name,
+      role: "ADMIN",
+    },
+    input: {
+      clientEmail: data.clientEmail,
+      productSlug: data.productSlug,
+      quantity: data.quantity,
+      shipping: {
+        city: formData.get("city"),
+        address: formData.get("address"),
+        phone: formData.get("phone"),
+      },
+      reason: data.reason,
+      markPaid: data.markPaid,
     },
   });
-  await addOrderEvent(
-    order.id,
-    "CREATED",
-    `Commande créée par l'équipe${data.reason ? ` : ${data.reason}` : "."}${createdAccount ? " Compte client créé (sans mot de passe)." : ""}`,
-    actorLabel(admin),
-  );
-
-  if (data.markPaid) {
-    await markOrderPaid({
-      orderId: order.id,
-      provider: "WHATSAPP_MANUAL",
-      providerRef: `manual:${order.id}`,
-      amount: order.amount,
-      rawStatus: "validated_by_admin",
-      actorLabel: actorLabel(admin),
-      eventMessage: `Paiement validé à la création${data.reason ? ` : ${data.reason}` : "."}`,
-    });
+  if (!result.ok) {
+    return { ok: false, message: result.message, errors: result.errors };
   }
 
   await audit(
     admin,
     "order.create_manual",
     "order",
-    order.id,
-    `Commande manuelle ${product.name} × ${quantity}${data.markPaid ? " (payée)" : ""}`,
+    result.orderId,
+    `Commande manuelle ${result.productName} × ${result.quantity}${result.paid ? " (payée)" : ""}`,
   );
-  refresh(order.id);
-  return { ok: true, message: "Commande créée.", orderId: order.id };
+  refresh(result.orderId);
+  return { ok: true, message: "Commande créée.", orderId: result.orderId };
 }
 
 const manualEmailSchema = z.object({

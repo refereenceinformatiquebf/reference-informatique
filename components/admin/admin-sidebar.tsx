@@ -23,7 +23,9 @@ export const menuItemClass =
  * Sélecteur d'espace façon SasPay : on y voit l'espace courant (l'administration)
  * et on passe d'un clic au site public ou à son espace client.
  */
-function WorkspaceSwitcher() {
+function WorkspaceSwitcher({ space }: { space: "admin" | "assistant" }) {
+  const isAdmin = space === "admin";
+  const label = isAdmin ? "Administration" : "Assistant";
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
@@ -42,7 +44,7 @@ function WorkspaceSwitcher() {
               Référence Informatique
             </span>
             <span className="text-ink-faint block truncate text-xs">
-              Administration
+              {label}
             </span>
           </span>
           <IconChevronBas size={18} className="text-ink-faint shrink-0" />
@@ -64,11 +66,11 @@ function WorkspaceSwitcher() {
             className={cn(menuItemClass, "font-semibold")}
             asChild
           >
-            <Link href="/admin">
+            <Link href={isAdmin ? "/admin" : "/assistant"}>
               <span className="bg-brand text-brand-contrast flex size-7 items-center justify-center rounded-md text-[0.6875rem] font-semibold">
                 RI
               </span>
-              <span className="flex-1">Administration</span>
+              <span className="flex-1">{label}</span>
               <IconCoche size={18} className="text-brand-text" />
             </Link>
           </DropdownMenu.Item>
@@ -78,12 +80,14 @@ function WorkspaceSwitcher() {
               Voir le site
             </Link>
           </DropdownMenu.Item>
-          <DropdownMenu.Item className={menuItemClass} asChild>
-            <Link href="/espace-client">
-              <IconUtilisateur size={20} className="text-ink-soft" />
-              Mon espace client
-            </Link>
-          </DropdownMenu.Item>
+          {isAdmin ? (
+            <DropdownMenu.Item className={menuItemClass} asChild>
+              <Link href="/espace-client">
+                <IconUtilisateur size={20} className="text-ink-soft" />
+                Mon espace client
+              </Link>
+            </DropdownMenu.Item>
+          ) : null}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
@@ -160,14 +164,16 @@ export function SidebarBody({
   groups,
   onNavigate,
   activePath,
+  space = "admin",
 }: {
   groups: AdminNavGroup[];
   onNavigate?: () => void;
   activePath?: string;
+  space?: "admin" | "assistant";
 }) {
   return (
     <div className="flex flex-col gap-6">
-      <WorkspaceSwitcher />
+      <WorkspaceSwitcher space={space} />
       <NavList
         groups={groups}
         onNavigate={onNavigate}

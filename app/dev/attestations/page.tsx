@@ -167,9 +167,17 @@ export default async function AttestationsFixturePage({
             <SegmentedLinks
               label="Statut"
               items={[
-                { href: "#", label: "Toutes", active: true },
-                { href: "#", label: "Valides", active: false },
-                { href: "#", label: "Révoquées", active: false },
+                { href: "/dev/attestations", label: "Toutes", active: true },
+                {
+                  href: "/dev/attestations?statut=VALIDE",
+                  label: "Valides",
+                  active: false,
+                },
+                {
+                  href: "/dev/attestations?statut=REVOQUE",
+                  label: "Révoquées",
+                  active: false,
+                },
               ]}
             />
           </div>

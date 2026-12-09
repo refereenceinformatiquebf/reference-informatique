@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { canonicalProductRedirect } from "@/lib/catalog/paths";
+import { areaOf, decideAccess, type AppRole } from "@/lib/auth/access";
 
 // Décision d'architecture (voir PLAYBOOK-CONSTRUCTION.md, Étape 3) :
 // depuis Next.js 16, ce fichier remplace `middleware.ts` — le nom a changé
@@ -12,7 +13,9 @@ const CLIENT_PREFIXES = ["/espace-client"];
 // La commande est ouverte à tous (aucun compte exigé) : on y rafraîchit
 // seulement la session d'un visiteur déjà connecté, sans jamais le rediriger.
 const REFRESH_ONLY_PREFIXES = ["/commande"];
-const ADMIN_PREFIX = "/admin";
+// /admin et /assistant : le rôle est vérifié ici (voir lib/auth/access.ts) ET dans
+// chaque page et action (lib/auth/dal.ts).
+const STAFF_AREAS = ["admin", "assistant"];
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
@@ -28,7 +31,7 @@ export async function proxy(request: NextRequest) {
 
   const isProtected =
     CLIENT_PREFIXES.some((prefix) => path.startsWith(prefix)) ||
-    path.startsWith(ADMIN_PREFIX);
+    STAFF_AREAS.includes(areaOf(path));
 
   const refreshOnly =
     !isProtected &&
@@ -87,15 +90,19 @@ export async function proxy(request: NextRequest) {
       return NextResponse.redirect(url);
     }
 
-    if (path.startsWith(ADMIN_PREFIX)) {
+    if (STAFF_AREAS.includes(areaOf(path))) {
       const { data: profile } = await supabase
         .from("profiles")
         .select("role")
         .eq("id", user.id)
         .single();
 
-      if (profile?.role !== "ADMIN") {
-        return NextResponse.redirect(new URL("/espace-client", request.url));
+      const decision = decideAccess(
+        (profile?.role as AppRole | undefined) ?? "CLIENT",
+        path,
+      );
+      if (!decision.allow) {
+        return NextResponse.redirect(new URL(decision.to, request.url));
       }
     }
 
