@@ -253,7 +253,14 @@ export function EspaceClientTabs({
                         </p>
                       ) : null}
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                      {order.status === "PAYE" ? (
+                        <Button asChild size="sm" variant="ghost">
+                          <a href={`/api/recu/${order.id}?download=1`}>
+                            Reçu (PDF)
+                          </a>
+                        </Button>
+                      ) : null}
                       {canResume ? (
                         <Button asChild size="sm" variant="outline">
                           <Link href={`/commande/${order.product!.slug}`}>

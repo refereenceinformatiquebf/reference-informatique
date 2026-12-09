@@ -221,6 +221,14 @@ export default async function SuiviPage({
           )
         ) : null}
 
+        {isPaid && !expired ? (
+          <Button asChild size="lg" variant="ghost">
+            <a href={`/api/recu/suivi/${token}?download=1`}>
+              Télécharger mon reçu (PDF)
+            </a>
+          </Button>
+        ) : null}
+
         {expired ? (
           <>
             <p className="text-ink-soft text-sm leading-relaxed">

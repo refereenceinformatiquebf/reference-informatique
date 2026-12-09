@@ -1,7 +1,4 @@
 import "server-only";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
-import sharp from "sharp";
 import {
   PDFDocument,
   StandardFonts,
@@ -11,6 +8,13 @@ import {
   type PDFPage,
 } from "pdf-lib";
 import { PUBLIC_BASE_URL } from "@/lib/public-url";
+import {
+  fitSize,
+  loadLogo,
+  toEncodable,
+  truncateToWidth,
+  widthOf,
+} from "@/lib/pdf/common";
 import { createQrMatrix } from "@/lib/qr";
 import { formatCalendarDate, formatPeriod } from "./dates";
 import { ATTESTATION_SIGNATORY, ATTESTATION_TEXTS, MAX_TOPICS } from "./model";
@@ -39,69 +43,6 @@ const PAGE_WIDTH = 841.89;
 const PAGE_HEIGHT = 595.28;
 const CENTER_X = PAGE_WIDTH / 2;
 
-let logoCache: Uint8Array | null | undefined;
-
-/** Logo réduit (le fichier d'origine pèse 110 Ko) : disque d'abord, puis le vrai domaine,
- * sinon `null` : le PDF sort alors avec le seul nom de l'entreprise. */
-async function loadLogo(): Promise<Uint8Array | null> {
-  if (logoCache !== undefined) return logoCache;
-  let source: Buffer | null = null;
-  try {
-    source = await readFile(
-      path.join(process.cwd(), "public", "brand", "logo-icon.png"),
-    );
-  } catch {
-    try {
-      const response = await fetch(`${PUBLIC_BASE_URL}/brand/logo-icon.png`, {
-        signal: AbortSignal.timeout(5000),
-      });
-      if (response.ok) source = Buffer.from(await response.arrayBuffer());
-    } catch {
-      source = null;
-    }
-  }
-  if (!source) return null;
-  try {
-    logoCache = new Uint8Array(
-      await sharp(source).resize({ width: 320 }).png().toBuffer(),
-    );
-  } catch {
-    logoCache = null;
-  }
-  return logoCache;
-}
-
-/**
- * Les polices PDF standard n'encodent que WinAnsi : un nom avec un caractère hors de
- * ce jeu (lettres arabes, « ɛ »…) ferait planter drawText. On retire l'accent quand
- * c'est possible, sinon le caractère : l'attestation sort toujours.
- */
-export function toEncodable(font: PDFFont, text: string): string {
-  const supported = new Set(font.getCharacterSet());
-  let out = "";
-  for (const char of Array.from(text.replace(/[   ]/g, " "))) {
-    if (supported.has(char.codePointAt(0)!)) {
-      out += char;
-      continue;
-    }
-    const stripped = char.normalize("NFD").replace(/[̀-ͯ]/g, "");
-    if (
-      stripped &&
-      Array.from(stripped).every((c) => supported.has(c.codePointAt(0)!))
-    ) {
-      out += stripped;
-    }
-  }
-  return out.replace(/ {2,}/g, " ").trim();
-}
-
-function widthOf(font: PDFFont, text: string, size: number, spacing = 0) {
-  return (
-    font.widthOfTextAtSize(text, size) +
-    spacing * Math.max(0, Array.from(text).length - 1)
-  );
-}
-
 function drawCentered(
   page: PDFPage,
   font: PDFFont,
@@ -122,35 +63,6 @@ function drawCentered(
     page.drawText(char, { x, y, size, font, color });
     x += font.widthOfTextAtSize(char, size) + spacing;
   }
-}
-
-/** Réduit la taille de police jusqu'à ce que le texte tienne dans maxWidth. */
-function fitSize(
-  font: PDFFont,
-  text: string,
-  maxWidth: number,
-  start: number,
-  min: number,
-) {
-  let size = start;
-  while (size > min && font.widthOfTextAtSize(text, size) > maxWidth) {
-    size -= 0.5;
-  }
-  return size;
-}
-
-function truncateToWidth(
-  font: PDFFont,
-  text: string,
-  size: number,
-  maxWidth: number,
-) {
-  if (font.widthOfTextAtSize(text, size) <= maxWidth) return text;
-  let out = text;
-  while (out.length > 1 && font.widthOfTextAtSize(`${out}…`, size) > maxWidth) {
-    out = out.slice(0, -1);
-  }
-  return `${out.trimEnd()}…`;
 }
 
 function drawQr(

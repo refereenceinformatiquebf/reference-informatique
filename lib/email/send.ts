@@ -27,6 +27,7 @@ import {
 import { DeliveryUpdateEmail } from "./templates/delivery-update";
 import { RefundNoticeEmail } from "./templates/refund-notice";
 import { AttestationDeliveryEmail } from "./templates/attestation-delivery";
+import { ReceiptDeliveryEmail } from "./templates/receipt-delivery";
 import { AdminReplyEmail } from "./templates/admin-reply";
 import { AuthLinkEmail, type AuthLinkKind } from "./templates/auth-link";
 import { LicenceStockAlertEmail } from "./templates/licence-stock-alert";
@@ -437,6 +438,34 @@ export async function sendRefundNotice(params: {
     }),
     template: "refund-notice",
     relatedOrderId: params.orderId,
+  });
+}
+
+/** Remet le reçu de paiement d'une commande : le PDF part en pièce jointe. */
+export async function sendReceiptEmail(params: {
+  to: string;
+  clientName: string;
+  productName: string;
+  amount: number;
+  receiptNumber: string;
+  orderId: string;
+  pdf: Buffer;
+}) {
+  const productName = emailSafeProductName(params.productName);
+  await sendEmail({
+    to: { email: params.to, name: params.clientName },
+    subject: `Votre reçu de paiement ${params.receiptNumber}`,
+    react: ReceiptDeliveryEmail({
+      clientName: params.clientName,
+      productName,
+      amount: params.amount,
+      receiptNumber: params.receiptNumber,
+    }),
+    template: "receipt",
+    relatedOrderId: params.orderId,
+    attachments: [
+      { filename: `Recu-${params.receiptNumber}.pdf`, content: params.pdf },
+    ],
   });
 }
 

@@ -7,7 +7,9 @@ import {
   Panel,
   ResponsiveTable,
   StatusBadge,
+  actionButtonClass,
 } from "@/components/admin/ui";
+import { sendReceiptEmailAction } from "@/lib/actions/admin/receipts";
 import { AdminAction } from "@/components/admin/admin-action";
 import { NoteForm } from "@/components/admin/note-form";
 import { EmailForm } from "@/components/admin/email-form";
@@ -348,6 +350,32 @@ export default async function AdminOrderDetailPage({
                   )}
                 </div>
               ) : null}
+            </Panel>
+          ) : null}
+
+          {order.status === "PAYE" ? (
+            <Panel
+              title="Reçu de paiement"
+              subtitle={
+                order.receiptNumber
+                  ? `Reçu n° ${order.receiptNumber}`
+                  : "Le numéro est attribué à la première émission."
+              }
+            >
+              <div className="flex flex-wrap items-start gap-3">
+                <a
+                  href={`/api/recu/${order.id}?download=1`}
+                  className={actionButtonClass({ variant: "primary" })}
+                >
+                  Télécharger le reçu (PDF)
+                </a>
+                <AdminAction
+                  action={sendReceiptEmailAction}
+                  hidden={{ orderId: order.id }}
+                  label="Envoyer le reçu par e-mail"
+                  variant="outline"
+                />
+              </div>
             </Panel>
           ) : null}
 

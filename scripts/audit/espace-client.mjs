@@ -99,6 +99,20 @@ for (const width of [320, 390]) {
       body,
     ),
   );
+
+  // Reçus : un lien par commande payée, aucun pour les autres
+  const receiptLinks = await page
+    .locator('a[href^="/api/recu/"][href$="?download=1"]')
+    .count();
+  const paidBadges = await page
+    .locator('[role="tabpanel"]')
+    .getByText("Payé", { exact: true })
+    .count();
+  check(
+    "reçus : un lien « Reçu (PDF) » par commande payée",
+    receiptLinks >= 1 && receiptLinks === paidBadges,
+    `${receiptLinks} liens, ${paidBadges} commandes payées`,
+  );
   await page.close();
 }
 
