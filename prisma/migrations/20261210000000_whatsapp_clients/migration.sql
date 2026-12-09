@@ -18,6 +18,8 @@ CREATE TABLE "whatsapp_clients" (
     "email_send_count" INTEGER NOT NULL DEFAULT 0,
     "receipt_number" TEXT,
     "receipt_issued_at" TIMESTAMP(3),
+    "receipt_emailed_at" TIMESTAMP(3),
+    "receipt_email_count" INTEGER NOT NULL DEFAULT 0,
     "archived_at" TIMESTAMP(3),
     "archive_reason" TEXT,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,

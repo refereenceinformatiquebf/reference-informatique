@@ -257,6 +257,8 @@ export type ClientView = {
   emailSendCount: number;
   receiptNumber: string | null;
   receiptIssuedAt: Date | null;
+  receiptEmailedAt: Date | null;
+  receiptEmailCount: number;
   archivedAt: Date | null;
   archiveReason: string | null;
   createdAt: Date;

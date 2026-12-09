@@ -40,7 +40,10 @@ export async function generateReceiptPdf(data: ReceiptData): Promise<Buffer> {
 
   doc.setTitle(`Reçu ${data.number}`);
   doc.setAuthor(data.company.name);
-  doc.setSubject(`Reçu de paiement — commande ${data.orderRef}`);
+  const refLabel = data.refLabel ?? "Commande";
+  doc.setSubject(
+    `Reçu de paiement — ${refLabel.toLowerCase()} ${data.orderRef}`,
+  );
   doc.setProducer(data.company.name);
   doc.setCreator(data.company.name);
 
@@ -232,7 +235,7 @@ export async function generateReceiptPdf(data: ReceiptData): Promise<Buffer> {
   }
   y = Math.min(leftY, rightY) - 14;
 
-  text(`Commande n° ${data.orderRef}`, MARGIN, y, 9, bold, C.soft);
+  text(`${refLabel} n° ${data.orderRef}`, MARGIN, y, 9, bold, C.soft);
   y -= 26;
 
   // --- Tableau des lignes ----------------------------------------------------

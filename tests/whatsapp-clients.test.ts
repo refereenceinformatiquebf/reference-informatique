@@ -74,6 +74,8 @@ function view(over: Partial<ClientView> = {}): ClientView {
     emailSendCount: 0,
     receiptNumber: null,
     receiptIssuedAt: null,
+    receiptEmailedAt: null,
+    receiptEmailCount: 0,
     archivedAt: null,
     archiveReason: null,
     createdAt: new Date("2026-12-10T09:00:00Z"),

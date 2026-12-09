@@ -37,6 +37,8 @@ export type ReceiptData = {
   number: string;
   /** Référence courte de la commande, celle que voit le client. */
   orderRef: string;
+  /** Libellé de la référence sur le PDF (« Commande » par défaut ; « Service » pour un client WhatsApp). */
+  refLabel?: string;
   paidAt: Date;
   client: { name: string; email: string | null; phone: string | null };
   lines: ReceiptLine[];
@@ -138,16 +140,24 @@ export function buildReceiptData(params: {
     total: order.amount,
     paymentMethod: paymentMethodLabel(order.paymentProvider),
     paymentRef: visiblePaymentRef(order.payments),
-    company: {
-      name: legal.companyName || params.siteName,
-      legalForm: legal.legalForm || null,
-      address: legal.address || null,
-      email: legal.contactEmail || null,
-      phone: params.phone,
-      website: params.website,
-      registration: legal.registration || null,
-      taxId: legal.taxId || null,
-    },
+    company: buildReceiptCompany(legal, params),
+  };
+}
+
+/** Identité de l'entreprise imprimée sur tout reçu (RCCM et IFU seulement s'ils sont saisis dans Paramètres). */
+export function buildReceiptCompany(
+  legal: ReceiptLegalInput,
+  site: { siteName: string; phone: string; website: string },
+): ReceiptCompany {
+  return {
+    name: legal.companyName || site.siteName,
+    legalForm: legal.legalForm || null,
+    address: legal.address || null,
+    email: legal.contactEmail || null,
+    phone: site.phone,
+    website: site.website,
+    registration: legal.registration || null,
+    taxId: legal.taxId || null,
   };
 }
 

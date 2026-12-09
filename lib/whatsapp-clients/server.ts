@@ -2,15 +2,21 @@ import "server-only";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma/client";
 import { actorLabel } from "@/lib/admin/audit";
+import { getLegalSettings } from "@/lib/settings";
+import { SITE } from "@/lib/site";
+import type { ReceiptData, ReceiptLegalInput } from "@/lib/receipts/model";
+import { buildClientReceiptData } from "./receipt";
 import {
   EMAIL_REFUSAL_MESSAGES,
   EMAIL_SETTING_KEY,
+  RECEIPT_REFUSAL_MESSAGES,
   EVENT,
   canAccessClient,
   canDeleteClient,
   canSendEmail,
   findDuplicates,
   matchesQuery,
+  receiptEligibility,
   receiptLockedChanges,
   type Actor,
   type ClientInput,
@@ -78,6 +84,8 @@ function toView(row: Row): ClientView {
     emailSendCount: row.emailSendCount,
     receiptNumber: row.receiptNumber,
     receiptIssuedAt: row.receiptIssuedAt,
+    receiptEmailedAt: row.receiptEmailedAt,
+    receiptEmailCount: row.receiptEmailCount,
     archivedAt: row.archivedAt,
     archiveReason: row.archiveReason,
     createdAt: row.createdAt,
@@ -577,6 +585,222 @@ export async function sendConfirmationEmail(
   return {
     ok: true,
     client: { ...client, emailSentAt: now, emailSendCount: nth },
+  };
+}
+
+/* ------------------------------------------------------------------ reçu */
+
+const EMPTY_LEGAL: ReceiptLegalInput = {
+  companyName: "",
+  legalForm: "",
+  address: "",
+  contactEmail: "",
+  registration: "",
+  taxId: "",
+};
+
+/**
+ * Numéro du reçu, attribué à la PREMIÈRE émission puis stable. La séquence Postgres rend
+ * l'attribution atomique (la même que les reçus de commande : jamais deux fois le même numéro) ;
+ * deux demandes simultanées obtiennent le même numéro. `created` dit si ce numéro vient d'être attribué.
+ */
+async function ensureReceiptNumber(
+  db: Db,
+  id: string,
+): Promise<{ number: string; created: boolean } | null> {
+  const written = await db.$queryRaw<{ receipt_number: string }[]>`
+    UPDATE whatsapp_clients
+    SET receipt_number = 'REC-' || to_char(served_on, 'YYYY') || '-'
+        || lpad(nextval('receipt_number_seq')::text, 6, '0'),
+        receipt_issued_at = now()
+    WHERE id = ${id}::uuid AND receipt_number IS NULL
+      AND amount_paid > 0 AND archived_at IS NULL
+    RETURNING receipt_number`;
+  if (written[0]) return { number: written[0].receipt_number, created: true };
+  const current = await db.whatsappClient.findUnique({
+    where: { id },
+    select: { receiptNumber: true },
+  });
+  return current?.receiptNumber
+    ? { number: current.receiptNumber, created: false }
+    : null;
+}
+
+export type ReceiptOutcome =
+  | { ok: true; data: ReceiptData; client: ClientView; created: boolean }
+  | Failure;
+
+/**
+ * Reçu d'une fiche : exige un montant (et une fiche non archivée), attribue le numéro à la
+ * première émission (événement « RECU_EMIS » visible du propriétaire) et construit le document.
+ */
+export async function issueReceipt(
+  actor: StaffActor,
+  id: string,
+  options: { legal?: ReceiptLegalInput } = {},
+  db: Db = prisma,
+): Promise<ReceiptOutcome> {
+  const client = await loadOwned(db, actor, id);
+  if (!client) return NOT_FOUND;
+  const eligibility = receiptEligibility(client);
+  if (!eligibility.ok) {
+    return {
+      ok: false,
+      code: "refused",
+      message: RECEIPT_REFUSAL_MESSAGES[eligibility.reason],
+    };
+  }
+  const assigned = await ensureReceiptNumber(db, id);
+  if (!assigned) {
+    return {
+      ok: false,
+      code: "error",
+      message: "Le numéro du reçu n'a pas pu être attribué. Réessayez.",
+    };
+  }
+  if (assigned.created) {
+    await addEvent(
+      db,
+      id,
+      EVENT.RECEIPT_ISSUED,
+      `${assigned.number} · ${client.amountPaid} F CFA`,
+      actor,
+    );
+  }
+  const legal =
+    options.legal ?? (await getLegalSettings().catch(() => EMPTY_LEGAL));
+  const refreshed = { ...client, receiptNumber: assigned.number };
+  return {
+    ok: true,
+    created: assigned.created,
+    client: refreshed,
+    data: buildClientReceiptData({
+      number: assigned.number,
+      client: refreshed,
+      legal,
+      siteName: SITE.name,
+      phone: SITE.phoneDisplay,
+      website: "www.reference-informatique.com",
+    }),
+  };
+}
+
+export type ReceiptSender = (params: {
+  to: string;
+  firstName: string;
+  serviceName: string;
+  amountPaid: number;
+  receiptNumber: string;
+  pdf: Buffer;
+}) => Promise<void>;
+
+/**
+ * Envoie le reçu par e-mail (PDF joint). Mêmes garde-fous que l'e-mail de confirmation
+ * (interrupteur du propriétaire, e-mail valide, 3 envois, 1 par minute) avec leur propre compteur,
+ * et même réservation en base avant l'appel réseau.
+ */
+export async function sendReceiptEmail(
+  actor: StaffActor,
+  id: string,
+  deps: {
+    toPdf: (data: ReceiptData) => Promise<Buffer>;
+    send: ReceiptSender;
+    legal?: ReceiptLegalInput;
+  },
+  db: Db = prisma,
+  now: Date = new Date(),
+): Promise<SendOutcome> {
+  const client = await loadOwned(db, actor, id);
+  if (!client)
+    return { ok: false, code: "not_found", message: NOT_FOUND.message };
+  const eligibility = receiptEligibility(client);
+  if (!eligibility.ok) {
+    return {
+      ok: false,
+      code: eligibility.reason === "archived" ? "archived" : "error",
+      message: RECEIPT_REFUSAL_MESSAGES[eligibility.reason],
+    };
+  }
+  const decision = canSendEmail(
+    {
+      enabled: await getEmailsEnabled(db),
+      email: client.email,
+      archived: Boolean(client.archivedAt),
+      sendCount: client.receiptEmailCount,
+      lastSentAt: client.receiptEmailedAt,
+    },
+    now,
+  );
+  if (!decision.ok) {
+    return {
+      ok: false,
+      code: decision.reason,
+      message: EMAIL_REFUSAL_MESSAGES[decision.reason],
+    };
+  }
+
+  const issued = await issueReceipt(actor, id, { legal: deps.legal }, db);
+  if (!issued.ok)
+    return {
+      ok: false,
+      code: issued.code === "not_found" ? "not_found" : "error",
+      message: issued.message,
+    };
+
+  const claimed = await db.whatsappClient.updateMany({
+    where: { id, receiptEmailCount: client.receiptEmailCount },
+    data: {
+      receiptEmailedAt: now,
+      receiptEmailCount: client.receiptEmailCount + 1,
+    },
+  });
+  if (claimed.count === 0) {
+    return {
+      ok: false,
+      code: "too_soon",
+      message: EMAIL_REFUSAL_MESSAGES.too_soon,
+    };
+  }
+
+  try {
+    await deps.send({
+      to: client.email as string,
+      firstName: client.firstName,
+      serviceName: client.serviceName,
+      amountPaid: issued.data.total,
+      receiptNumber: issued.data.number,
+      pdf: await deps.toPdf(issued.data),
+    });
+  } catch (error) {
+    console.error(
+      "[whatsapp-clients] envoi du reçu échoué :",
+      error instanceof Error ? error.message : error,
+    );
+    await db.whatsappClient.updateMany({
+      where: { id },
+      data: {
+        receiptEmailedAt: client.receiptEmailedAt,
+        receiptEmailCount: client.receiptEmailCount,
+      },
+    });
+    return {
+      ok: false,
+      code: "error",
+      message: "Le reçu n'a pas pu être envoyé. Réessayez dans un instant.",
+    };
+  }
+
+  const nth = client.receiptEmailCount + 1;
+  await addEvent(
+    db,
+    id,
+    EVENT.RECEIPT_SENT,
+    `${issued.data.number} à ${client.email}${nth > 1 ? ` (envoi n° ${nth})` : ""}.`,
+    actor,
+  );
+  return {
+    ok: true,
+    client: { ...issued.client, receiptEmailedAt: now, receiptEmailCount: nth },
   };
 }
 

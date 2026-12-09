@@ -122,7 +122,7 @@ débordement ni erreur de console.
 - [x] 2 Règles pures
 - [x] 3 Couche de données
 - [x] 4 E-mails
-- [ ] 5 Reçus
+- [x] 5 Reçus
 - [ ] 6 Espace de l'assistant
 - [ ] 7 Vue du propriétaire
 - [ ] 8 Recette et mise en ligne

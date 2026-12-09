@@ -45,13 +45,13 @@ model Profile {
   internalNote String?  @map("internal_note") @db.Text
   createdAt    DateTime @default(now()) @map("created_at")
 
-  orders        Order[]          @relation("OrderOwner")
+  orders          Order[]          @relation("OrderOwner")
   // Commandes manuelles créées PAR ce profil (administrateur ou assistant).
-  createdOrders Order[]          @relation("OrderCreatedBy")
-  quoteRequests QuoteRequest[]
-  access        Access[]
-  progress      Progress[]
-  attestations  Attestation[]
+  createdOrders   Order[]          @relation("OrderCreatedBy")
+  quoteRequests   QuoteRequest[]
+  access          Access[]
+  progress        Progress[]
+  attestations    Attestation[]
   // Clients WhatsApp enregistrés PAR ce profil (assistant ou administrateur).
   whatsappClients WhatsappClient[] @relation("WhatsappClientCreatedBy")
 
@@ -298,24 +298,24 @@ model Payment {
 }
 
 model Access {
-  id           String   @id @default(uuid()) @db.Uuid
-  profileId    String   @map("profile_id") @db.Uuid
-  profile      Profile  @relation(fields: [profileId], references: [id])
-  productId    String   @map("product_id") @db.Uuid
-  product      Product  @relation(fields: [productId], references: [id])
-  grantedAt    DateTime @default(now()) @map("granted_at")
+  id               String   @id @default(uuid()) @db.Uuid
+  profileId        String   @map("profile_id") @db.Uuid
+  profile          Profile  @relation(fields: [profileId], references: [id])
+  productId        String   @map("product_id") @db.Uuid
+  product          Product  @relation(fields: [productId], references: [id])
+  grantedAt        DateTime @default(now()) @map("granted_at")
   // Renseignes uniquement pour un produit a livraison "licence-edn" (voir lib/edn-license/) : la
   // licence Windows + Office recuperee automatiquement aupres de L'Expert du Numerique.
-  licenseKey   String?  @map("license_key")
-  installerUrl String?  @map("installer_url")
+  licenseKey       String?  @map("license_key")
+  installerUrl     String?  @map("installer_url")
   // Jumeaux de licenseKey/installerUrl pour un produit a livraison "licence-edn-mac" (voir
   // lib/licences/mac-*) — jamais rempli en meme temps que les champs Windows ci-dessus, chaque
   // produit n'utilise que sa propre paire. serializerUrl/guideUrl : les 2 fichiers specifiques
   // au Pack Mac Office (pas d'equivalent cote Windows, deja regroupes dans installerUrl la-bas).
-  macLicenseKey    String? @map("mac_license_key")
-  macInstallerUrl  String? @map("mac_installer_url")
-  macSerializerUrl String? @map("mac_serializer_url")
-  macGuideUrl      String? @map("mac_guide_url")
+  macLicenseKey    String?  @map("mac_license_key")
+  macInstallerUrl  String?  @map("mac_installer_url")
+  macSerializerUrl String?  @map("mac_serializer_url")
+  macGuideUrl      String?  @map("mac_guide_url")
 
   @@unique([profileId, productId])
   @@map("access")
@@ -641,32 +641,35 @@ model Attestation {
 /// l'administrateur. Ce n'est PAS une commande de la boutique : aucune licence, aucun accès.
 /// Voir lib/whatsapp-clients/ et PROMPTS-CLIENTS-WHATSAPP.md.
 model WhatsappClient {
-  id              String    @id @default(uuid()) @db.Uuid
-  firstName       String    @map("first_name")
-  lastName        String    @map("last_name")
+  id                String    @id @default(uuid()) @db.Uuid
+  firstName         String    @map("first_name")
+  lastName          String    @map("last_name")
   /// Format canonique « +226 70123456 » (voir lib/phone.ts).
-  phone           String
-  email           String?
+  phone             String
+  email             String?
   /// Nom du service payé sur WhatsApp (texte libre).
-  serviceName     String    @map("service_name")
+  serviceName       String    @map("service_name")
   /// Montant payé en F CFA, s'il est connu (nécessaire pour faire un reçu).
-  amountPaid      Int?      @map("amount_paid")
+  amountPaid        Int?      @map("amount_paid")
   /// Jour du paiement / de l'activation.
-  servedOn        DateTime  @map("served_on") @db.Date
-  notes           String?   @db.Text
-  createdById     String?   @map("created_by_id") @db.Uuid
-  createdBy       Profile?  @relation("WhatsappClientCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  servedOn          DateTime  @map("served_on") @db.Date
+  notes             String?   @db.Text
+  createdById       String?   @map("created_by_id") @db.Uuid
+  createdBy         Profile?  @relation("WhatsappClientCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   /// Libellé (e-mail) de l'auteur, conservé même si son compte disparaît.
-  createdByLabel  String?   @map("created_by_label")
-  emailSentAt     DateTime? @map("email_sent_at")
-  emailSendCount  Int       @default(0) @map("email_send_count")
+  createdByLabel    String?   @map("created_by_label")
+  emailSentAt       DateTime? @map("email_sent_at")
+  emailSendCount    Int       @default(0) @map("email_send_count")
   /// Même séquence que les reçus de commande (receipt_number_seq) : jamais deux fois le même numéro.
-  receiptNumber   String?   @unique @map("receipt_number")
-  receiptIssuedAt DateTime? @map("receipt_issued_at")
-  archivedAt      DateTime? @map("archived_at")
-  archiveReason   String?   @map("archive_reason") @db.Text
-  createdAt       DateTime  @default(now()) @map("created_at")
-  updatedAt       DateTime  @updatedAt @map("updated_at")
+  receiptNumber     String?   @unique @map("receipt_number")
+  receiptIssuedAt   DateTime? @map("receipt_issued_at")
+  /// Envois du reçu par e-mail (mêmes garde-fous que l'e-mail de confirmation).
+  receiptEmailedAt  DateTime? @map("receipt_emailed_at")
+  receiptEmailCount Int       @default(0) @map("receipt_email_count")
+  archivedAt        DateTime? @map("archived_at")
+  archiveReason     String?   @map("archive_reason") @db.Text
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
 
   events WhatsappClientEvent[]
 

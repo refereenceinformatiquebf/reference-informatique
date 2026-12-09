@@ -15,10 +15,12 @@ import {
   deleteClient,
   getClient,
   getEmailsEnabled,
+  issueReceipt,
   listAuthors,
   listClients,
   noteContact,
   registerClient,
+  sendReceiptEmail,
   sendConfirmationEmail,
   setArchived,
   setEmailsEnabled,
@@ -27,6 +29,7 @@ import {
   type ConfirmationParams,
   type StaffActor,
 } from "../../lib/whatsapp-clients/server";
+import { generateReceiptPdf } from "../../lib/receipts/pdf";
 import { clientSchema, type ClientInput } from "../../lib/whatsapp-clients/rules";
 
 class Rollback extends Error {}
@@ -90,6 +93,10 @@ try {
   await prisma.$transaction(
     async (tx) => {
       for (const statement of statements) await tx.$executeRawUnsafe(statement);
+      // nextval() n'est pas annulé par un rollback : on met la vraie séquence de côté (DDL annulé
+      // avec la transaction) et on travaille sur une séquence temporaire, pour ne brûler aucun vrai numéro.
+      await tx.$executeRawUnsafe("ALTER SEQUENCE receipt_number_seq RENAME TO receipt_number_seq_real");
+      await tx.$executeRawUnsafe("CREATE SEQUENCE receipt_number_seq START WITH 900001");
 
       // 1. Enregistrement par l'assistant A
       const made = await registerClient(assistantA, parse(), {}, tx);
@@ -281,6 +288,120 @@ try {
       ok("e-mail sur fiche archivée : refusé", () => assert.equal(!mailArchived.ok && mailArchived.code, "archived"));
       const restored = await setArchived(assistantA, idA, false, "", tx);
       ok("rétablissement", () => assert.equal(restored.ok && restored.client.archivedAt, null));
+
+      // 8bis. Reçus
+      const rc = await registerClient(assistantA, parse({ phone: "+226 70555555", firstName: "Rasmata", email: "rasmata@exemple.com" }), {}, tx);
+      if (!rc.ok) throw new Error("fiche reçu refusée");
+      const rcId = rc.client.id;
+      const noAmount = await registerClient(assistantA, parse({ phone: "+226 70666666", firstName: "Sans montant", amountPaid: "", email: "" }), {}, tx);
+      if (!noAmount.ok) throw new Error("fiche sans montant refusée");
+      const refusedNoAmount = await issueReceipt(assistantA, noAmount.client.id, {}, tx);
+      ok("sans montant : reçu refusé avec une explication", () => {
+        assert.equal(!refusedNoAmount.ok && refusedNoAmount.code, "refused");
+        assert.match(!refusedNoAmount.ok ? refusedNoAmount.message : "", /montant/);
+      });
+      const crossReceipt = await issueReceipt(assistantB, rcId, {}, tx);
+      ok("assistant B : reçu de la fiche de A refusé (introuvable)", () =>
+        assert.equal(!crossReceipt.ok && crossReceipt.code, "not_found"));
+
+      const rec1 = await issueReceipt(assistantA, rcId, {}, tx);
+      if (!rec1.ok) throw new Error(`premier reçu refusé : ${rec1.code} — ${rec1.message}`);
+      ok("premier reçu : numéro REC-2026-900001, montant et service", () => {
+        assert.equal(rec1.ok && rec1.created, true);
+        assert.equal(rec1.ok && rec1.data.number, "REC-2026-900001");
+        assert.equal(rec1.ok && rec1.data.total, 4000);
+        assert.equal(rec1.ok && rec1.data.lines[0].label, "Activation de Windows 11");
+      });
+      const rec2 = await issueReceipt(assistantA, rcId, {}, tx);
+      const evAfter = (await getClient(assistantA, rcId, tx))!.events.filter((e) => e.type === "RECU_EMIS");
+      ok("2e appel : même numéro, pas de 2e événement", () => {
+        assert.equal(rec2.ok && rec2.data.number, "REC-2026-900001");
+        assert.equal(rec2.ok && rec2.created, false);
+        assert.equal(evAfter.length, 1);
+      });
+      const pdf = await generateReceiptPdf(rec1.ok ? rec1.data : (undefined as never));
+      ok("le PDF généré est valide", () => assert.equal(pdf.subarray(0, 4).toString("latin1"), "%PDF"));
+
+      // deux demandes simultanées sur une même fiche = un seul numéro
+      const rc2 = await registerClient(assistantA, parse({ phone: "+226 70777777", firstName: "Parallèle", email: "" }), {}, tx);
+      if (!rc2.ok) throw new Error("fiche refusée");
+      const [p1x, p2x] = await Promise.all([issueReceipt(assistantA, rc2.client.id, {}, tx), issueReceipt(assistantA, rc2.client.id, {}, tx)]);
+      const evPar = (await getClient(assistantA, rc2.client.id, tx))!.events.filter((e) => e.type === "RECU_EMIS");
+      ok("deux demandes simultanées : un seul numéro, un seul événement", () => {
+        assert.equal(p1x.ok && p2x.ok && p1x.data.number === p2x.data.number, true);
+        assert.equal(p1x.ok && p1x.data.number, "REC-2026-900002");
+        assert.equal(evPar.length, 1);
+      });
+      const clash = await tx.order.count({ where: { receiptNumber: { in: ["REC-2026-900001", "REC-2026-900002"] } } });
+      ok("aucun numéro partagé avec un reçu de commande", () => assert.equal(clash, 0));
+
+      // le reçu verrouille montant, date et service, pas le reste
+      const lockedAmount = await updateClient(assistantA, rcId, parse({ phone: "+226 70555555", firstName: "Rasmata", email: "rasmata@exemple.com", amountPaid: "9999" }), tx);
+      ok("après reçu : changer le montant est refusé", () => {
+        assert.equal(!lockedAmount.ok && lockedAmount.code, "locked");
+        assert.match(!lockedAmount.ok ? lockedAmount.message : "", /REC-2026-900001/);
+      });
+      const okEdit = await updateClient(assistantA, rcId, parse({ phone: "+226 70555555", firstName: "Rasmata", lastName: "Sawadogo", email: "rasmata@exemple.com" }), tx);
+      ok("après reçu : corriger le nom reste permis", () => assert.equal(okEdit.ok, true));
+
+      // envoi du reçu par e-mail
+      const receiptsSent: { to: string; receiptNumber: string; pdfHead: string }[] = [];
+      const rSender = async (p: { to: string; receiptNumber: string; pdf: Buffer }) => {
+        receiptsSent.push({ to: p.to, receiptNumber: p.receiptNumber, pdfHead: p.pdf.subarray(0, 4).toString("latin1") });
+      };
+      const rFail = async () => { throw new Error("fournisseur indisponible"); };
+      const deps = (send: typeof rSender | typeof rFail) => ({ toPdf: generateReceiptPdf, send: send as never });
+      await setEmailsEnabled(false, admin.email ?? null, tx);
+      const offReceipt = await sendReceiptEmail(assistantA, rcId, deps(rSender), tx, NOW);
+      ok("interrupteur éteint : reçu par e-mail refusé", () => {
+        assert.equal(!offReceipt.ok && offReceipt.code, "disabled");
+        assert.equal(receiptsSent.length, 0);
+      });
+      await setEmailsEnabled(true, admin.email ?? null, tx);
+      const sentOnce = await sendReceiptEmail(assistantA, rcId, deps(rSender), tx, NOW);
+      ok("allumé : reçu envoyé avec son PDF", () => {
+        assert.equal(sentOnce.ok, true);
+        assert.equal(receiptsSent[0]?.to, "rasmata@exemple.com");
+        assert.equal(receiptsSent[0]?.receiptNumber, "REC-2026-900001");
+        assert.equal(receiptsSent[0]?.pdfHead, "%PDF");
+      });
+      const soon = await sendReceiptEmail(assistantA, rcId, deps(rSender), tx, new Date(NOW.getTime() + 20_000));
+      await sendReceiptEmail(assistantA, rcId, deps(rSender), tx, new Date(NOW.getTime() + 90_000));
+      await sendReceiptEmail(assistantA, rcId, deps(rSender), tx, new Date(NOW.getTime() + 200_000));
+      const over = await sendReceiptEmail(assistantA, rcId, deps(rSender), tx, new Date(NOW.getTime() + 400_000));
+      ok("reçu : 1 par minute, 3 au plus", () => {
+        assert.equal(!soon.ok && soon.code, "too_soon");
+        assert.equal(!over.ok && over.code, "limit");
+        assert.equal(receiptsSent.length, 3);
+      });
+      // le compteur du reçu est indépendant de celui de la confirmation
+      const confAfter = (await getClient(assistantA, rcId, tx))!.client;
+      ok("compteurs séparés : confirmation intacte, reçu à 3", () => {
+        assert.equal(confAfter.emailSendCount, 0);
+        assert.equal(confAfter.receiptEmailCount, 3);
+      });
+      const noMailReceipt = await sendReceiptEmail(assistantA, noAmount.client.id, deps(rSender), tx, NOW);
+      ok("fiche sans montant : pas de reçu par e-mail", () => assert.equal(noMailReceipt.ok, false));
+      const noEmailClient = await registerClient(assistantA, parse({ phone: "+226 70888888", firstName: "Sans mail", email: "" }), {}, tx);
+      if (!noEmailClient.ok) throw new Error("fiche refusée");
+      const noMailAddr = await sendReceiptEmail(assistantA, noEmailClient.client.id, deps(rSender), tx, NOW);
+      ok("fiche sans e-mail : refus « no_email »", () => assert.equal(!noMailAddr.ok && noMailAddr.code, "no_email"));
+      const failClient = await registerClient(assistantA, parse({ phone: "+226 70999000", firstName: "Échec", email: "echec@exemple.com" }), {}, tx);
+      if (!failClient.ok) throw new Error("fiche refusée");
+      const rFailed = await sendReceiptEmail(assistantA, failClient.client.id, deps(rFail), tx, NOW);
+      const afterRFail = (await getClient(assistantA, failClient.client.id, tx))!;
+      ok("envoi du reçu en échec : quota intact, aucun événement d'envoi", () => {
+        assert.equal(!rFailed.ok && rFailed.code, "error");
+        assert.equal(afterRFail.client.receiptEmailCount, 0);
+        assert.equal(afterRFail.events.some((e) => e.type === "RECU_ENVOYE"), false);
+      });
+      const archivedReceipt = await setArchived(assistantA, rcId, true, "test", tx, NOW);
+      const issueArchived = await issueReceipt(assistantA, rcId, {}, tx);
+      ok("fiche archivée : plus de reçu", () => {
+        assert.equal(archivedReceipt.ok, true);
+        assert.equal(!issueArchived.ok && issueArchived.code, "refused");
+      });
+      await setArchived(assistantA, rcId, false, "", tx);
 
       // 9. Suppression : administrateur seulement, historique emporté
       const del = await deleteClient(admin, idA, tx);
