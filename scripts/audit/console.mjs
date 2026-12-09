@@ -48,7 +48,12 @@ for (const path of paths) {
     page.on("console", (message) => {
       if (message.type() !== "error") return;
       // Le blocage volontaire du pixel Meta et de GTM produit des échecs de réseau : normal.
-      if (/ERR_FAILED|net::ERR_BLOCKED|Failed to load resource/.test(message.text()))
+      // Les scripts /_vercel/ (Analytics) n'existent que sur Vercel, pas sur un serveur local.
+      if (
+        /ERR_FAILED|net::ERR_BLOCKED|Failed to load resource|\/_vercel\//.test(
+          message.text(),
+        )
+      )
         return;
       problems.push(message.text().split("\n")[0].slice(0, 160));
     });
