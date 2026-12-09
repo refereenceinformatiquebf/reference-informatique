@@ -121,7 +121,7 @@ débordement ni erreur de console.
 - [x] 1 Base de données (migration prête et validée ; application en production en attente d’accord)
 - [x] 2 Règles pures
 - [x] 3 Couche de données
-- [ ] 4 E-mails
+- [x] 4 E-mails
 - [ ] 5 Reçus
 - [ ] 6 Espace de l'assistant
 - [ ] 7 Vue du propriétaire

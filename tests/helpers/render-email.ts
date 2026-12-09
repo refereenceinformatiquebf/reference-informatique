@@ -12,6 +12,8 @@ import { RefundNoticeEmail } from "../../lib/email/templates/refund-notice";
 import { OrderLinksEmail } from "../../lib/email/templates/order-links";
 import { AttestationDeliveryEmail } from "../../lib/email/templates/attestation-delivery";
 import { ReceiptDeliveryEmail } from "../../lib/email/templates/receipt-delivery";
+import { WhatsappClientConfirmationEmail } from "../../lib/email/templates/whatsapp-client-confirmation";
+import { WhatsappClientReceiptEmail } from "../../lib/email/templates/whatsapp-client-receipt";
 
 const TEMPLATES = {
   PaymentConfirmationEmail,
@@ -21,6 +23,8 @@ const TEMPLATES = {
   OrderLinksEmail,
   AttestationDeliveryEmail,
   ReceiptDeliveryEmail,
+  WhatsappClientConfirmationEmail,
+  WhatsappClientReceiptEmail,
 } as const;
 
 async function main() {

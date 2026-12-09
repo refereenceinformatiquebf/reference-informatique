@@ -3,7 +3,7 @@ import { render } from "@react-email/render";
 import type { ReactElement } from "react";
 import { prisma } from "@/lib/prisma/client";
 import { SITE } from "@/lib/site";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatPrice } from "@/lib/format";
 import type { DeliveryMode } from "@/lib/catalog/types";
 import { getBrevoClient } from "./client";
 import { activeEmailProvider } from "./provider";
@@ -28,6 +28,13 @@ import { DeliveryUpdateEmail } from "./templates/delivery-update";
 import { RefundNoticeEmail } from "./templates/refund-notice";
 import { AttestationDeliveryEmail } from "./templates/attestation-delivery";
 import { ReceiptDeliveryEmail } from "./templates/receipt-delivery";
+import { WhatsappClientConfirmationEmail } from "./templates/whatsapp-client-confirmation";
+import { WhatsappClientReceiptEmail } from "./templates/whatsapp-client-receipt";
+import {
+  SERVICES_URL,
+  SHOP_URL,
+  otherServices,
+} from "@/lib/whatsapp-clients/other-services";
 import { AdminReplyEmail } from "./templates/admin-reply";
 import { AuthLinkEmail, type AuthLinkKind } from "./templates/auth-link";
 import { LicenceStockAlertEmail } from "./templates/licence-stock-alert";
@@ -463,6 +470,90 @@ export async function sendReceiptEmail(params: {
     }),
     template: "receipt",
     relatedOrderId: params.orderId,
+    attachments: [
+      { filename: `Recu-${params.receiptNumber}.pdf`, content: params.pdf },
+    ],
+  });
+}
+
+/* ------------------- Clients WhatsApp (base de l'assistant) ------------------- */
+
+/**
+ * Objet et gabarit de l'e-mail de confirmation d'un client WhatsApp. Construit à part de
+ * l'envoi : l'administration et l'espace de l'assistant en montrent un aperçu EXACT avant tout
+ * envoi réel. Le nom du service passe par `emailSafeProductName` (comme tout nom de produit dans
+ * un e-mail) et n'est jamais dans l'objet.
+ */
+function whatsappClientConfirmation(params: {
+  firstName: string;
+  serviceName: string;
+  amountPaid: number | null;
+  servedOn: Date;
+}) {
+  return {
+    subject: "Votre service Référence Informatique est bien enregistré",
+    react: WhatsappClientConfirmationEmail({
+      firstName: params.firstName,
+      serviceName: emailSafeProductName(params.serviceName),
+      dateLabel: formatDate(params.servedOn),
+      amountLabel: params.amountPaid ? formatPrice(params.amountPaid) : null,
+      otherServices: otherServices(),
+      servicesUrl: SERVICES_URL,
+      shopUrl: SHOP_URL,
+    }),
+  };
+}
+
+/** HTML exact de l'e-mail de confirmation (aperçu de l'administration et de l'assistant). */
+export async function renderWhatsappClientConfirmationPreview(params: {
+  firstName: string;
+  serviceName: string;
+  amountPaid: number | null;
+  servedOn: Date;
+}): Promise<{ subject: string; html: string }> {
+  const { subject, react } = whatsappClientConfirmation(params);
+  return { subject, html: await render(react) };
+}
+
+/** Envoie au client WhatsApp son e-mail de confirmation (journalisé dans « E-mails envoyés »). */
+export async function sendWhatsappClientConfirmation(params: {
+  to: string;
+  firstName: string;
+  serviceName: string;
+  amountPaid: number | null;
+  servedOn: Date;
+}) {
+  const { subject, react } = whatsappClientConfirmation(params);
+  await sendEmail({
+    to: { email: params.to, name: params.firstName },
+    subject,
+    react,
+    template: "whatsapp-client",
+  });
+}
+
+/** Remet au client WhatsApp son reçu de paiement : le PDF part en pièce jointe. */
+export async function sendWhatsappClientReceipt(params: {
+  to: string;
+  firstName: string;
+  serviceName: string;
+  amountPaid: number;
+  receiptNumber: string;
+  pdf: Buffer;
+}) {
+  await sendEmail({
+    to: { email: params.to, name: params.firstName },
+    subject: `Votre reçu de paiement ${params.receiptNumber}`,
+    react: WhatsappClientReceiptEmail({
+      firstName: params.firstName,
+      serviceName: emailSafeProductName(params.serviceName),
+      amountLabel: formatPrice(params.amountPaid),
+      receiptNumber: params.receiptNumber,
+      otherServices: otherServices(),
+      servicesUrl: SERVICES_URL,
+      shopUrl: SHOP_URL,
+    }),
+    template: "whatsapp-client-receipt",
     attachments: [
       { filename: `Recu-${params.receiptNumber}.pdf`, content: params.pdf },
     ],
