@@ -35,6 +35,15 @@ export function formatDate(value: Date | string) {
   });
 }
 
+/** « octobre 2026 » */
+export function formatMonthYear(value: Date | string) {
+  return new Date(value).toLocaleDateString("fr-FR", {
+    month: "long",
+    year: "numeric",
+    timeZone: SITE_TZ,
+  });
+}
+
 /** « 14 oct. 2026, 09:30 » (heure du Burkina Faso, qui est aussi l'heure UTC). */
 export function formatDateTime(value: Date | string) {
   return new Date(value).toLocaleString("fr-FR", {

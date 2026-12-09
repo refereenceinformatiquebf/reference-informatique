@@ -4,6 +4,7 @@ import { requireProfile } from "@/lib/auth/dal";
 import { getProduct, getVisibleProducts } from "@/lib/catalog/live";
 import { getVisitorCountry } from "@/lib/geo";
 import { rankRecommendations } from "@/lib/catalog/recommendations";
+import { accessLink, isLicenceDelivery } from "@/lib/account/summary";
 import { ProductCard } from "@/components/shop/product-card";
 import { Container, Eyebrow } from "@/components/ui/section";
 import { fr } from "@/lib/typography";
@@ -47,14 +48,18 @@ export default async function EspaceClientPage({
     }),
   ]);
 
-  // Un produit "licence-edn" s'affiche différemment des formations (clé à activer, pas de
-  // leçon) — déterminé via le catalogue (la base ne porte pas le mode de livraison).
+  // Une licence (Windows ou Mac) s'affiche et s'ouvre autrement qu'une formation (clé à
+  // activer, pas de leçon) — déterminé via le catalogue (la base ne porte pas le mode de
+  // livraison).
   const access = await Promise.all(
-    accessRows.map(async (item) => ({
-      ...item,
-      isLicence:
-        (await getProduct(item.product.slug))?.delivery === "licence-edn",
-    })),
+    accessRows.map(async (item) => {
+      const delivery = (await getProduct(item.product.slug))?.delivery;
+      return {
+        ...item,
+        isLicence: isLicenceDelivery(delivery),
+        href: accessLink(delivery, item.product.slug),
+      };
+    }),
   );
 
   // Qui n'a acheté qu'une clé USB n'a aucune formation en ligne : on l'accueille
