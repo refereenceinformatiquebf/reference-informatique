@@ -48,6 +48,7 @@ const ICONS: Record<AdminIconKey, (props: IconProps) => React.ReactElement> = {
   equipe: IconGroupe,
   relances: IconWhatsapp,
   nouvelle: IconPlus,
+  clientsWhatsapp: IconGroupe,
 };
 
 export function AdminIcon({

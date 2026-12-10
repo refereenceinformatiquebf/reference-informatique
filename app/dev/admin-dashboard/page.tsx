@@ -262,6 +262,14 @@ function buildData(state: string): DashboardViewData {
         total: 58,
         paid: 44,
         waiting: 14,
+        clients: {
+          active: 27,
+          today: 3,
+          last7Days: 11,
+          amount: 98000,
+          emails: 14,
+          receipts: 9,
+        },
       },
       {
         id: "t2",
@@ -272,6 +280,14 @@ function buildData(state: string): DashboardViewData {
         total: 12,
         paid: 9,
         waiting: 3,
+        clients: {
+          active: 1,
+          today: 0,
+          last7Days: 1,
+          amount: 4000,
+          emails: 0,
+          receipts: 0,
+        },
       },
     ],
   };

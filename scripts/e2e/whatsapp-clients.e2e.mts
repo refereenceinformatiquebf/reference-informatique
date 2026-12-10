@@ -8,8 +8,9 @@
  *   node --env-file=.env --conditions=react-server --import tsx scripts/e2e/whatsapp-clients.e2e.mts
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { prisma } from "../../lib/prisma/client";
+import { applyWhatsappMigration } from "./whatsapp-migration";
+import { getTeamOverview } from "../../lib/team/queries";
 import {
   countByAuthor,
   deleteClient,
@@ -40,18 +41,6 @@ function ok(name: string, fn: () => void) {
   passed += 1;
   console.log(`OK   ${name}`);
 }
-
-const migration = readFileSync(
-  new URL("../../prisma/migrations/20261210000000_whatsapp_clients/migration.sql", import.meta.url),
-  "utf8",
-);
-const statements = migration
-  .split("\n")
-  .filter((line) => !line.trim().startsWith("--"))
-  .join("\n")
-  .split(/;\s*\n/)
-  .map((statement) => statement.trim())
-  .filter(Boolean);
 
 const profiles = await prisma.profile.findMany({
   take: 3,
@@ -92,7 +81,7 @@ const failing = async () => {
 try {
   await prisma.$transaction(
     async (tx) => {
-      for (const statement of statements) await tx.$executeRawUnsafe(statement);
+      await applyWhatsappMigration(tx);
       // nextval() n'est pas annulé par un rollback : on met la vraie séquence de côté (DDL annulé
       // avec la transaction) et on travaille sur une séquence temporaire, pour ne brûler aucun vrai numéro.
       await tx.$executeRawUnsafe("ALTER SEQUENCE receipt_number_seq RENAME TO receipt_number_seq_real");
@@ -184,6 +173,24 @@ try {
       ok("décompte par auteur (tableau de bord)", () => assert.equal(counts.get(assistantA.id), 2));
       const services = await usedServices(assistantA, tx);
       ok("suggestions : services déjà saisis par A", () => assert.equal(services.length, 2));
+
+      // 4bis. Le propriétaire voit l'activité de chaque assistant (écran Équipe et tableau de bord)
+      await tx.profile.update({ where: { id: assistantA.id }, data: { role: "ASSISTANT" } });
+      await tx.profile.update({ where: { id: assistantB.id }, data: { role: "ASSISTANT" } });
+      const team = await getTeamOverview(new Date(), tx);
+      const teamA = team.find((member) => member.id === assistantA.id);
+      const teamB = team.find((member) => member.id === assistantB.id);
+      ok("équipe : fiches, montant et décompte de l'assistant A", () => {
+        assert.equal(teamA?.clients.summary.active, 2);
+        assert.equal(teamA?.clients.summary.declaredAmount, 8000);
+        assert.equal(teamA?.clients.summary.today, 2);
+        assert.equal(teamA?.clients.recent.length, 2);
+      });
+      ok("équipe : l'assistant B ne voit pas les fiches de A (1 seule, la sienne)", () => {
+        assert.equal(teamB?.clients.summary.active, 1);
+        assert.equal(teamB?.clients.recent[0]?.createdById, assistantB.id);
+      });
+      ok("équipe : la dernière activité tient compte des fiches", () => assert.ok(teamA?.lastActivity));
 
       // 5. Modification
       const edited = await updateClient(assistantA, idA, parse({ serviceName: "Activation de Windows 10" }), tx);

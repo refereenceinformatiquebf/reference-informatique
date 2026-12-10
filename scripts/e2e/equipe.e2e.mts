@@ -7,6 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { prisma } from "../../lib/prisma/client";
+import { applyWhatsappMigration } from "./whatsapp-migration";
 import { createManualOrder } from "../../lib/manual-order";
 import { CHASE_EVENT_TYPE } from "../../lib/assistant/rules";
 import { addOrderEvent } from "../../lib/orders";
@@ -45,6 +46,26 @@ try {
     // Promotion (comme l'action « Ajouter comme assistant »)
     await tx.profile.update({ where: { id: candidate.id }, data: { role: "ASSISTANT" } });
 
+    // Tolérance : si la table des clients WhatsApp n'existe pas encore (code déployé avant la
+    // migration), l'écran Équipe fonctionne comme avant. On simule l'erreur sans casser la transaction.
+    const noTable = Object.create(tx, {
+      whatsappClient: {
+        value: {
+          findMany: async () => {
+            throw new Error('relation "whatsapp_clients" does not exist');
+          },
+        },
+      },
+    });
+    const tolerant = await getTeamOverview(new Date(), noTable);
+    ok("équipe : table des clients absente → l'écran fonctionne, compteurs à zéro", () => {
+      const me = tolerant.find((member) => member.id === candidate.id);
+      assert.ok(me);
+      assert.equal(me.clients.summary.total, 0);
+      assert.deepEqual(me.clients.recent, []);
+    });
+
+    await applyWhatsappMigration(tx);
     const empty = await getTeamOverview(new Date(), tx);
     const emptyMe = empty.find((member) => member.id === candidate.id);
     ok("équipe : l'assistant apparaît, sans aucune activité au départ", () => {

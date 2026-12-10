@@ -19,6 +19,7 @@ import {
   receiptEligibility,
   receiptLockedChanges,
   type Actor,
+  type ClientFilters,
   type ClientInput,
   type ClientView,
   type EmailRefusal,
@@ -67,7 +68,7 @@ const NOT_FOUND: Failure = {
 /** Ligne de la table, telle que Prisma la renvoie (le champ `updatedAt` n'est pas exposé aux pages). */
 type Row = Omit<ClientView, never> & { updatedAt?: Date };
 
-function toView(row: Row): ClientView {
+export function toView(row: Row): ClientView {
   return {
     id: row.id,
     firstName: row.firstName,
@@ -134,15 +135,7 @@ async function loadOwned(
 
 /* ------------------------------------------------------------------ lecture */
 
-export type ListFilters = {
-  q?: string;
-  /** Administrateur seulement : les fiches d'un assistant précis. */
-  assistantId?: string;
-  service?: string;
-  /** Enregistrées depuis N jours. */
-  days?: number;
-  state?: "active" | "archived" | "all";
-};
+export type ListFilters = ClientFilters;
 
 /** Plafond de lecture : bien au-delà de l'usage réel, il protège la mémoire du serveur. */
 const LIST_CAP = 5000;

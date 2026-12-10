@@ -5,6 +5,12 @@ import { audit } from "@/lib/admin/audit";
 import { toCsv } from "@/lib/admin/csv";
 import { buildOrderWhere, parseOrderFilters } from "@/lib/admin/orders-query";
 import { formatDateTime } from "@/lib/format";
+import {
+  CLIENT_CSV_HEADER,
+  clientCsvRows,
+  parseClientFilters,
+} from "@/lib/whatsapp-clients/rules";
+import { listClients } from "@/lib/whatsapp-clients/server";
 
 export const dynamic = "force-dynamic";
 
@@ -103,6 +109,21 @@ export async function GET(
         p.orders.length,
         p.orders.reduce((sum, order) => sum + order.amount, 0),
       ]);
+      break;
+    }
+    case "clients-whatsapp": {
+      // Mêmes filtres que la page /admin/clients-whatsapp : on exporte ce qu'on voit.
+      const clients = await listClients(
+        {
+          id: profile.id,
+          email: profile.email,
+          name: profile.name,
+          role: "ADMIN",
+        },
+        parseClientFilters(Object.fromEntries(url.searchParams.entries())),
+      );
+      header = CLIENT_CSV_HEADER;
+      rows = clientCsvRows(clients);
       break;
     }
     case "clients-ri01": {

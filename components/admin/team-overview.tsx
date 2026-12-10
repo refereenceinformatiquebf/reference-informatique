@@ -72,7 +72,7 @@ export function AssistantCard({
   actions?: React.ReactNode;
   now?: Date;
 }) {
-  const { orders, chases } = assistant;
+  const { orders, chases, clients } = assistant;
   return (
     <Panel
       title={assistant.name}
@@ -108,6 +108,62 @@ export function AssistantCard({
           value={chases.total}
           detail={`Aujourd'hui ${chases.today} · 7 j ${chases.last7Days} · 30 j ${chases.last30Days}`}
         />
+      </div>
+
+      <div className="mt-5">
+        <h3 className="text-ink mb-3 text-sm font-semibold">
+          Clients WhatsApp enregistrés
+        </h3>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Tile
+            label="Fiches"
+            value={clients.summary.active}
+            detail={`Aujourd'hui ${clients.summary.today} · 7 j ${clients.summary.last7Days} · 30 j ${clients.summary.last30Days}`}
+          />
+          <Tile
+            label="Montant déclaré"
+            value={formatPrice(clients.summary.declaredAmount)}
+            detail="Somme des montants saisis sur ses fiches"
+          />
+          <Tile
+            label="E-mails envoyés"
+            value={clients.summary.emailsSent}
+            detail={`${clients.summary.withEmail} fiche${clients.summary.withEmail > 1 ? "s" : ""} avec adresse`}
+          />
+          <Tile label="Reçus établis" value={clients.summary.receipts} />
+        </div>
+        {clients.recent.length > 0 ? (
+          <ul className="divide-line mt-3 divide-y">
+            {clients.recent.map((client) => (
+              <li
+                key={client.id}
+                className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2 text-sm"
+              >
+                <RowLink href={`/admin/clients-whatsapp/${client.id}`}>
+                  {client.firstName} {client.lastName}
+                </RowLink>
+                <span className="text-ink-soft text-[0.8125rem]">
+                  {client.serviceName}
+                  {client.amountPaid
+                    ? ` · ${formatPrice(client.amountPaid)}`
+                    : ""}{" "}
+                  · {timeAgo(client.createdAt, now)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-ink-soft mt-3 text-sm">
+            Aucun client enregistré pour l&apos;instant.
+          </p>
+        )}
+        {clients.summary.total > 0 ? (
+          <p className="mt-2 text-sm">
+            <RowLink href={`/admin/clients-whatsapp?assistant=${assistant.id}`}>
+              Voir toutes ses fiches
+            </RowLink>
+          </p>
+        ) : null}
       </div>
 
       {assistant.recent.length > 0 ? (

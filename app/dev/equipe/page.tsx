@@ -6,6 +6,10 @@ import { AddAssistantForm } from "@/app/admin/equipe/add-assistant-form";
 import { IconGroupe } from "@/components/icons";
 import { buildAdminAlerts, buildAdminNav } from "@/lib/admin/nav";
 import type { AssistantOverview } from "@/lib/team/queries";
+import {
+  summarizeClients,
+  type ClientView,
+} from "@/lib/whatsapp-clients/rules";
 import { summarizeDates, summarizeOrders } from "@/lib/team/summary";
 
 /**
@@ -28,6 +32,45 @@ const ORDERS = [
 ];
 const CHASES = [ago(1), ago(3), ago(26), ago(24 * 9)];
 
+const CLIENT: ClientView = {
+  id: "3f9a1c7b-1111-4222-8333-444455556666",
+  firstName: "Awa",
+  lastName: "Ouédraogo",
+  phone: "+226 70123456",
+  email: "awa@exemple.com",
+  serviceName: "Activation de Windows 11",
+  amountPaid: 4000,
+  servedOn: new Date("2026-12-10T00:00:00Z"),
+  notes: null,
+  createdById: "a1",
+  createdByLabel: "issa@exemple.com",
+  emailSentAt: ago(2),
+  emailSendCount: 1,
+  receiptNumber: "REC-2026-000123",
+  receiptIssuedAt: ago(1),
+  receiptEmailedAt: null,
+  receiptEmailCount: 0,
+  archivedAt: null,
+  archiveReason: null,
+  createdAt: ago(3),
+};
+const CLIENTS: ClientView[] = [
+  CLIENT,
+  {
+    ...CLIENT,
+    id: "7a2b9c1d-2222-4333-8444-555566667777",
+    firstName: "Mamadou",
+    lastName: "Traoré",
+    serviceName: "Dépannage / maintenance PC",
+    amountPaid: null,
+    email: null,
+    emailSentAt: null,
+    emailSendCount: 0,
+    receiptNumber: null,
+    createdAt: ago(30),
+  },
+];
+
 const ASSISTANTS: AssistantOverview[] = [
   {
     id: "a1",
@@ -37,6 +80,7 @@ const ASSISTANTS: AssistantOverview[] = [
     orders: summarizeOrders(ORDERS, NOW),
     chases: summarizeDates(CHASES, NOW),
     lastActivity: ago(1),
+    clients: { summary: summarizeClients(CLIENTS, NOW), recent: CLIENTS },
     recent: [
       {
         id: "00000000-0000-4000-8000-000000000001",
@@ -76,6 +120,7 @@ const ASSISTANTS: AssistantOverview[] = [
     orders: summarizeOrders([], NOW),
     chases: summarizeDates([], NOW),
     lastActivity: null,
+    clients: { summary: summarizeClients([], NOW), recent: [] },
     recent: [],
   },
 ];

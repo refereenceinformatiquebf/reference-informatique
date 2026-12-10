@@ -1,6 +1,6 @@
 import type { AdminAlert, AdminNavGroup } from "@/lib/admin/nav";
 
-/** Menu de l'assistant : trois entrées, rien d'autre (aucun lien vers /admin). */
+/** Menu de l'assistant : cinq entrées, rien d'autre (aucun lien vers l'administration). */
 export function buildAssistantNav(followUps: number): AdminNavGroup[] {
   return [
     {
@@ -23,6 +23,22 @@ export function buildAssistantNav(followUps: number): AdminNavGroup[] {
           label: "Mes commandes",
           icon: "commandes",
           exact: true,
+        },
+      ],
+    },
+    {
+      title: "Clients WhatsApp",
+      items: [
+        {
+          href: "/assistant/clients",
+          label: "Mes clients",
+          icon: "clientsWhatsapp",
+          exact: true,
+        },
+        {
+          href: "/assistant/clients/nouveau",
+          label: "Nouveau client",
+          icon: "nouvelle",
         },
       ],
     },

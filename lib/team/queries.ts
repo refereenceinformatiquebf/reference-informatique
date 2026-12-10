@@ -2,6 +2,12 @@ import "server-only";
 import { prisma } from "@/lib/prisma/client";
 import { CHASE_EVENT_TYPE } from "@/lib/assistant/rules";
 import {
+  summarizeClients,
+  type ClientSummary,
+  type ClientView,
+} from "@/lib/whatsapp-clients/rules";
+import { toView } from "@/lib/whatsapp-clients/server";
+import {
   lastActivity,
   summarizeDates,
   summarizeOrders,
@@ -9,7 +15,10 @@ import {
   type OrderActivity,
 } from "./summary";
 
-type Db = Pick<typeof prisma, "profile" | "order" | "orderEvent">;
+type Db = Pick<
+  typeof prisma,
+  "profile" | "order" | "orderEvent" | "whatsappClient"
+>;
 
 export type TeamOrderRow = {
   id: string;
@@ -30,7 +39,30 @@ export type AssistantOverview = {
   chases: ChaseActivity;
   lastActivity: Date | null;
   recent: TeamOrderRow[];
+  /** Clients WhatsApp enregistrés par cet assistant (vide si la base n'est pas encore créée). */
+  clients: { summary: ClientSummary; recent: ClientView[] };
 };
+
+/**
+ * Fiches « Clients WhatsApp » des assistants. Lecture TOLÉRANTE : si la table n'existe pas encore
+ * (code déployé avant la migration), l'écran Équipe et le tableau de bord fonctionnent comme avant.
+ */
+async function loadClients(db: Db, ids: string[]): Promise<ClientView[]> {
+  try {
+    const rows = await db.whatsappClient.findMany({
+      where: { createdById: { in: ids } },
+      orderBy: { createdAt: "desc" },
+      take: 5000,
+    });
+    return rows.map(toView);
+  } catch (error) {
+    console.error(
+      "[team] clients WhatsApp indisponibles :",
+      error instanceof Error ? error.message : error,
+    );
+    return [];
+  }
+}
 
 /**
  * Pour chaque assistant : ce qu'il a créé (commandes manuelles) et ses relances notées.
@@ -51,7 +83,8 @@ export async function getTeamOverview(
   const emails = assistants.flatMap((assistant) =>
     assistant.email ? [assistant.email] : [],
   );
-  const [orders, chases] = await Promise.all([
+  const [clients, orders, chases] = await Promise.all([
+    loadClients(db, ids),
     db.order.findMany({
       where: { createdById: { in: ids } },
       select: {
@@ -82,6 +115,9 @@ export async function getTeamOverview(
       (event) => event.actorLabel === assistant.email,
     );
     const chaseDates = chased.map((event) => event.createdAt);
+    const myClients = clients.filter(
+      (client) => client.createdById === assistant.id,
+    );
     return {
       id: assistant.id,
       name: assistant.name,
@@ -90,9 +126,16 @@ export async function getTeamOverview(
       orders: summarizeOrders(mine, now),
       chases: summarizeDates(chaseDates, now),
       lastActivity: lastActivity(
-        mine.map((order) => order.createdAt),
+        [
+          ...mine.map((order) => order.createdAt),
+          ...myClients.map((client) => client.createdAt),
+        ],
         chaseDates,
       ),
+      clients: {
+        summary: summarizeClients(myClients, now),
+        recent: myClients.slice(0, 5),
+      },
       recent: mine.slice(0, 15).map((order) => ({
         id: order.id,
         ref: order.id.slice(0, 8).toUpperCase(),

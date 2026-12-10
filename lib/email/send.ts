@@ -532,17 +532,14 @@ export async function sendWhatsappClientConfirmation(params: {
   });
 }
 
-/** Remet au client WhatsApp son reçu de paiement : le PDF part en pièce jointe. */
-export async function sendWhatsappClientReceipt(params: {
-  to: string;
+/** Objet et gabarit de l'e-mail de reçu d'un client WhatsApp (partagés avec son aperçu). */
+function whatsappClientReceipt(params: {
   firstName: string;
   serviceName: string;
   amountPaid: number;
   receiptNumber: string;
-  pdf: Buffer;
 }) {
-  await sendEmail({
-    to: { email: params.to, name: params.firstName },
+  return {
     subject: `Votre reçu de paiement ${params.receiptNumber}`,
     react: WhatsappClientReceiptEmail({
       firstName: params.firstName,
@@ -553,6 +550,34 @@ export async function sendWhatsappClientReceipt(params: {
       servicesUrl: SERVICES_URL,
       shopUrl: SHOP_URL,
     }),
+  };
+}
+
+/** HTML exact de l'e-mail de reçu (aperçu de l'administration). */
+export async function renderWhatsappClientReceiptPreview(params: {
+  firstName: string;
+  serviceName: string;
+  amountPaid: number;
+  receiptNumber: string;
+}): Promise<{ subject: string; html: string }> {
+  const { subject, react } = whatsappClientReceipt(params);
+  return { subject, html: await render(react) };
+}
+
+/** Remet au client WhatsApp son reçu de paiement : le PDF part en pièce jointe. */
+export async function sendWhatsappClientReceipt(params: {
+  to: string;
+  firstName: string;
+  serviceName: string;
+  amountPaid: number;
+  receiptNumber: string;
+  pdf: Buffer;
+}) {
+  const { subject, react } = whatsappClientReceipt(params);
+  await sendEmail({
+    to: { email: params.to, name: params.firstName },
+    subject,
+    react,
     template: "whatsapp-client-receipt",
     attachments: [
       { filename: `Recu-${params.receiptNumber}.pdf`, content: params.pdf },

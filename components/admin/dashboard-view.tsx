@@ -82,6 +82,15 @@ export type DashboardViewData = {
     total: number;
     paid: number;
     waiting: number;
+    /** Clients WhatsApp enregistrés par cet assistant. */
+    clients: {
+      active: number;
+      today: number;
+      last7Days: number;
+      amount: number;
+      emails: number;
+      receipts: number;
+    };
   }[];
 };
 
@@ -450,8 +459,8 @@ export function DashboardView({ data }: { data: DashboardViewData }) {
 
             {data.team && data.team.length > 0 ? (
               <Panel
-                title="Équipe : commandes manuelles"
-                subtitle="Créées par vos assistants"
+                title="Équipe : activité des assistants"
+                subtitle="Commandes manuelles et clients WhatsApp enregistrés"
                 viewAll={{ href: "/admin/equipe", label: "Détail" }}
               >
                 <ul className="divide-line divide-y">
@@ -471,6 +480,15 @@ export function DashboardView({ data }: { data: DashboardViewData }) {
                         <p className="text-ink-faint text-xs">
                           {member.paid} payée{member.paid > 1 ? "s" : ""},{" "}
                           {member.waiting} en attente de paiement
+                        </p>
+                        <p className="text-ink-faint text-xs">
+                          Clients WhatsApp : {member.clients.active} fiche
+                          {member.clients.active > 1 ? "s" : ""}{" "}
+                          (aujourd&apos;hui {member.clients.today}) ·{" "}
+                          {member.clients.emails} e-mail
+                          {member.clients.emails > 1 ? "s" : ""} ·{" "}
+                          {member.clients.receipts} reçu
+                          {member.clients.receipts > 1 ? "s" : ""}
                         </p>
                       </div>
                       <p

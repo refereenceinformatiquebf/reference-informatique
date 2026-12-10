@@ -123,6 +123,6 @@ débordement ni erreur de console.
 - [x] 3 Couche de données
 - [x] 4 E-mails
 - [x] 5 Reçus
-- [ ] 6 Espace de l'assistant
-- [ ] 7 Vue du propriétaire
+- [x] 6 Espace de l’assistant
+- [x] 7 Vue du propriétaire
 - [ ] 8 Recette et mise en ligne

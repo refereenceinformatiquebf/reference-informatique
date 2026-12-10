@@ -464,7 +464,7 @@ export function summarizeClients(
 
 /* ------------------------------------------------------------------ export CSV */
 
-const CSV_HEADER = [
+export const CLIENT_CSV_HEADER = [
   "Enregistré par",
   "Prénom",
   "Nom",
@@ -489,26 +489,28 @@ export function csvPhone(phone: string): string {
   return match ? `(+${match[1]}) ${match[2]}` : phone;
 }
 
+/** Lignes de l'export, dans l'ordre de CLIENT_CSV_HEADER. */
+export function clientCsvRows(clients: readonly ClientView[]): unknown[][] {
+  return clients.map((client) => [
+    client.createdByLabel ?? "",
+    client.firstName,
+    client.lastName,
+    csvPhone(client.phone),
+    client.email ?? "",
+    client.serviceName,
+    client.amountPaid ?? "",
+    client.servedOn.toISOString().slice(0, 10),
+    client.notes ?? "",
+    client.emailSendCount,
+    client.receiptNumber ?? "",
+    client.archivedAt ? "Oui" : "Non",
+    client.createdAt.toISOString().slice(0, 10),
+  ]);
+}
+
 /** Export pour Excel français (BOM UTF-8, « ; », CRLF, formules neutralisées). */
 export function clientsToCsv(clients: readonly ClientView[]): string {
-  return buildCsv(
-    CSV_HEADER,
-    clients.map((client) => [
-      client.createdByLabel ?? "",
-      client.firstName,
-      client.lastName,
-      csvPhone(client.phone),
-      client.email ?? "",
-      client.serviceName,
-      client.amountPaid ?? "",
-      client.servedOn.toISOString().slice(0, 10),
-      client.notes ?? "",
-      client.emailSendCount,
-      client.receiptNumber ?? "",
-      client.archivedAt ? "Oui" : "Non",
-      client.createdAt.toISOString().slice(0, 10),
-    ]),
-  );
+  return buildCsv(CLIENT_CSV_HEADER, clientCsvRows(clients));
 }
 
 /* ------------------------------------------------------------------ reçu : verrou */
@@ -570,4 +572,58 @@ export function matchesQuery(
   if (haystack.includes(needle)) return true;
   const digits = needle.replace(/\D/g, "");
   return digits.length >= 3 && client.phone.replace(/\D/g, "").includes(digits);
+}
+
+/** Paramètre « ok » d'une adresse : une seule valeur texte, ou undefined. */
+export function paramFlash(
+  value: string | string[] | undefined,
+): string | undefined {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw && /^[a-z_]{3,30}$/.test(raw) ? raw : undefined;
+}
+
+/* ------------------------------------------------------------------ filtres */
+
+export type ClientFilters = {
+  q?: string;
+  /** Administrateur seulement : les fiches d'un assistant précis. */
+  assistantId?: string;
+  service?: string;
+  /** Enregistrées depuis N jours. */
+  days?: number;
+  state?: "active" | "archived" | "all";
+};
+
+export const PERIOD_CHOICES = [7, 30, 90] as const;
+
+const one = (value: string | string[] | undefined) =>
+  (Array.isArray(value) ? value[0] : value)?.trim() || undefined;
+
+/**
+ * Filtres d'une liste, lus dans l'adresse (page et export CSV partagent cette lecture) :
+ * `q`, `assistant` (identifiant), `service`, `jours` (7, 30 ou 90), `etat` (archivees | toutes).
+ * Toute valeur inattendue est ignorée.
+ */
+export function parseClientFilters(
+  input: Record<string, string | string[] | undefined>,
+): ClientFilters {
+  const q = one(input.q)?.slice(0, 80);
+  const assistant = one(input.assistant);
+  const service = one(input.service)?.slice(0, 120);
+  const days = Number(one(input.jours));
+  const state = one(input.etat);
+  return {
+    q: q || undefined,
+    assistantId: assistant && isClientId(assistant) ? assistant : undefined,
+    service: service || undefined,
+    days: (PERIOD_CHOICES as readonly number[]).includes(days)
+      ? days
+      : undefined,
+    state:
+      state === "archivees"
+        ? "archived"
+        : state === "toutes"
+          ? "all"
+          : "active",
+  };
 }

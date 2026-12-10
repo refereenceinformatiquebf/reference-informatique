@@ -40,6 +40,14 @@ export async function getDashboardView(): Promise<DashboardViewData> {
       total: member.orders.total,
       paid: member.orders.paid,
       waiting: member.orders.waiting,
+      clients: {
+        active: member.clients.summary.active,
+        today: member.clients.summary.today,
+        last7Days: member.clients.summary.last7Days,
+        amount: member.clients.summary.declaredAmount,
+        emails: member.clients.summary.emailsSent,
+        receipts: member.clients.summary.receipts,
+      },
     })),
   };
 }
