@@ -14,6 +14,7 @@ import {
   type CheckableOrder,
 } from "../lib/assistant/payment-check";
 import { canAssistantMarkPaid } from "../lib/assistant/rules";
+import { reportRecipients } from "../lib/assistant/report-recipients";
 
 const read = (file: string) =>
   readFileSync(path.join(__dirname, "..", file), "utf8");
@@ -304,8 +305,38 @@ describe("rapport e-mail des relances (lecture du code)", () => {
     assert.match(digest, /role: "ASSISTANT", email: \{ not: null \}/);
     assert.match(
       digest,
-      /assistants\.length > 0\s*\?\s*sendAssistantReport\(assistants\)\s*:\s*sendAdminReport\(\)/,
+      /assistants\.length === 0\) return sendAdminReport\(\)/,
     );
+    assert.match(
+      digest,
+      /sendAssistantReport\(reportRecipients\(assistants, extra\?\.value\)\)/,
+    );
+  });
+
+  it("une deuxième adresse s'ajoute à celle du compte, sans doublon ; une adresse mal écrite est ignorée", () => {
+    const account = [{ email: "assistant@exemple.com", name: "Alex" }];
+    assert.deepEqual(reportRecipients(account, ["alex2@exemple.com"]), [
+      { email: "assistant@exemple.com", name: "Alex" },
+      { email: "alex2@exemple.com" },
+    ]);
+    assert.deepEqual(
+      reportRecipients(account, [
+        "ASSISTANT@exemple.com",
+        " alex2@exemple.com ",
+        "alex2@exemple.com",
+      ]),
+      [
+        { email: "assistant@exemple.com", name: "Alex" },
+        { email: "alex2@exemple.com" },
+      ],
+    );
+    assert.deepEqual(
+      reportRecipients(account, ["alex@gmailcom", 42, null]),
+      account,
+    );
+    for (const nothing of [null, undefined, "alex2@exemple.com", {}]) {
+      assert.deepEqual(reportRecipients(account, nothing), account);
+    }
   });
 
   it("la version assistant ne contient jamais d'e-mail de client et mène à son espace, pas à l'administration", () => {

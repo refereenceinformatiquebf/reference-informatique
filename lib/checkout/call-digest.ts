@@ -6,6 +6,10 @@ import {
   sendPendingOrdersDigest,
 } from "@/lib/email/send";
 import { listVerifiedFollowUps } from "@/lib/assistant/verified-follow-ups";
+import {
+  EXTRA_REPORT_EMAILS_KEY,
+  reportRecipients,
+} from "@/lib/assistant/report-recipients";
 import { getClientEmail } from "@/lib/orders";
 import { displayPhone } from "@/lib/phone";
 import { getAllProducts } from "@/lib/catalog/live";
@@ -31,9 +35,12 @@ export async function sendPendingOrdersReport() {
   ).flatMap((profile) =>
     profile.email ? [{ email: profile.email, name: profile.name }] : [],
   );
-  return assistants.length > 0
-    ? sendAssistantReport(assistants)
-    : sendAdminReport();
+  if (assistants.length === 0) return sendAdminReport();
+  // Adresses supplémentaires de l'assistant (une deuxième boîte), en plus de celle de son compte.
+  const extra = await prisma.siteSetting.findUnique({
+    where: { key: EXTRA_REPORT_EMAILS_KEY },
+  });
+  return sendAssistantReport(reportRecipients(assistants, extra?.value));
 }
 
 /**
