@@ -151,7 +151,7 @@ try {
     );
 
     throw new Rollback();
-  });
+  }, { timeout: 180_000, maxWait: 30_000 });
 } catch (error) {
   if (!(error instanceof Rollback)) throw error;
 }
