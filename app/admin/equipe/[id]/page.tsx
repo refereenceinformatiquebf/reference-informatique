@@ -46,7 +46,13 @@ export default async function AdminAssistantDashboardPage({
       title={assistant.name}
       subtitle={assistant.email ?? "Assistant"}
       back={{ href: "/admin/equipe", label: "Équipe" }}
-      tabs={<AssistantTabs assistantId={assistant.id} active="tableau" />}
+      tabs={
+        <AssistantTabs
+          assistantId={assistant.id}
+          name={assistant.name}
+          active="tableau"
+        />
+      }
       links={{
         clientBase: "/admin/clients-whatsapp",
         clientList: `/admin/clients-whatsapp?assistant=${assistant.id}`,

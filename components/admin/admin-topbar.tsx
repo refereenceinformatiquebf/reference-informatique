@@ -164,11 +164,13 @@ function ProfileMenu({
   name,
   email,
   signOutAction,
+  signOutLabel,
   space,
 }: {
   name: string;
   email: string;
   signOutAction: () => Promise<void>;
+  signOutLabel: string;
   space: "admin" | "assistant";
 }) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -240,7 +242,7 @@ function ProfileMenu({
               onSelect={() => formRef.current?.requestSubmit()}
             >
               <IconDeconnexion size={20} />
-              Se déconnecter
+              {signOutLabel}
             </DropdownMenu.Item>
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
@@ -301,6 +303,7 @@ export function AdminTopbar({
   mode,
   admin,
   signOutAction,
+  signOutLabel = "Se déconnecter",
   onOpenMenu,
   space = "admin",
 }: {
@@ -308,6 +311,8 @@ export function AdminTopbar({
   mode: PaymentMode;
   admin: { name: string; email: string };
   signOutAction: () => Promise<void>;
+  /** « Quitter l'aperçu » quand le propriétaire regarde l'espace d'un assistant. */
+  signOutLabel?: string;
   onOpenMenu: () => void;
   /** « assistant » : ni recherche globale (elle ouvre /admin), ni pastille LIVE/TEST. */
   space?: "admin" | "assistant";
@@ -355,6 +360,7 @@ export function AdminTopbar({
             name={admin.name}
             email={admin.email}
             signOutAction={signOutAction}
+            signOutLabel={signOutLabel}
             space={space}
           />
         </div>

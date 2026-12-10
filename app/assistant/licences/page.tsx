@@ -5,7 +5,7 @@ import { StockCountsTiles } from "@/components/stock/stock-counts";
 import { StockDrawForm } from "@/components/stock/stock-draw-form";
 import { StockHistory } from "@/components/stock/stock-history";
 import { drawStockAction } from "@/lib/actions/assistant/stock";
-import { requireAssistant } from "@/lib/auth/dal";
+import { requireAssistantView } from "@/lib/auth/dal";
 import { isStockKind } from "@/lib/stock/rules";
 import { getStockCounts, listItems, type StockActor } from "@/lib/stock/server";
 import { listClients } from "@/lib/whatsapp-clients/server";
@@ -22,7 +22,7 @@ export default async function AssistantLicencesPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const assistant = await requireAssistant();
+  const assistant = await requireAssistantView();
   const params = await searchParams;
   const one = (value: string | string[] | undefined) =>
     Array.isArray(value) ? value[0] : value;

@@ -185,13 +185,15 @@ export function StockAdminView({
         <StockCountsTiles counts={counts} />
       </div>
 
-      <Panel
-        title="Ajouter au stock"
-        subtitle="Collez les valeurs d'un lot : codes et licences peuvent être mélangés."
-        className="mb-6"
-      >
-        <StockImportForm action={importAction} />
-      </Panel>
+      <div id="ajouter" className="scroll-mt-24">
+        <Panel
+          title="Ajouter des licences"
+          subtitle="Collez les valeurs d'un lot : codes et licences peuvent être mélangés. Vos assistants les distribuent dans l'ordre où vous les ajoutez."
+          className="mb-6"
+        >
+          <StockImportForm action={importAction} />
+        </Panel>
+      </div>
 
       <FilterBar
         action="/admin/licences-assistant"

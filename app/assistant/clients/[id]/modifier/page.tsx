@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { AdminHeader, Panel } from "@/components/admin/ui";
 import { ClientForm } from "@/components/whatsapp-clients/client-form";
 import { toFormValues } from "@/components/whatsapp-clients/form-values";
-import { requireAssistant } from "@/lib/auth/dal";
+import { requireAssistantView } from "@/lib/auth/dal";
 import { updateClientAction } from "@/lib/actions/assistant/clients";
 import {
   fullName,
@@ -26,7 +26,7 @@ export default async function EditAssistantClientPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const assistant = await requireAssistant();
+  const assistant = await requireAssistantView();
   const { id } = await params;
   if (!isClientId(id)) notFound();
 

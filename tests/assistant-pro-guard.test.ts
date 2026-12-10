@@ -116,7 +116,7 @@ describe("pages", () => {
       "app/assistant/commission/page.tsx",
       "app/assistant/licences/page.tsx",
     ]) {
-      assert.match(read(file), /requireAssistant\(\)/, file);
+      assert.match(read(file), /requireAssistantView\(\)/, file);
     }
   });
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { paramText } from "@/components/admin/ui";
 import { AssistantClientsView } from "@/components/assistant/clients-view";
-import { requireAssistant } from "@/lib/auth/dal";
+import { requireAssistantView } from "@/lib/auth/dal";
 import { summarizeClients } from "@/lib/whatsapp-clients/rules";
 import {
   getEmailsEnabled,
@@ -18,7 +18,7 @@ export default async function AssistantClientsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const assistant = await requireAssistant();
+  const assistant = await requireAssistantView();
   const params = await searchParams;
   const q = paramText(params.q);
   const archived = paramText(params.etat) === "archivees";

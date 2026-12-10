@@ -6,7 +6,7 @@ import { ClientDetail } from "@/components/whatsapp-clients/client-detail";
 import { EmailPreview } from "@/components/whatsapp-clients/email-preview";
 import { FicheStockPanel } from "@/components/stock/fiche-stock-panel";
 import { itemsForClient } from "@/lib/stock/server";
-import { requireAssistant } from "@/lib/auth/dal";
+import { requireAssistantView } from "@/lib/auth/dal";
 import {
   archiveClientAction,
   markContactedAction,
@@ -33,7 +33,7 @@ export default async function AssistantClientPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const assistant = await requireAssistant();
+  const assistant = await requireAssistantView();
   const { id } = await params;
   if (!isClientId(id)) notFound();
 

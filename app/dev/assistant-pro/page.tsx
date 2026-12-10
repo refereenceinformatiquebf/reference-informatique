@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { AssistantPreviewBanner } from "@/components/admin/assistant-preview-banner";
 import { AssistantTabs } from "@/components/admin/assistant-tabs";
 import { AdminAction } from "@/components/admin/admin-action";
 import { PayoutForm, RateForm } from "@/components/admin/commission-forms";
@@ -44,6 +45,7 @@ import type { StockItemView } from "@/lib/stock/server";
  *   /dev/assistant-pro?vue=licences              distribuer (aussi ?stock=bas | vide)
  *   /dev/assistant-pro?vue=stock                 stock du propriétaire (aussi ?etat=vide)
  *   /dev/assistant-pro?vue=fiche                 panneau « Licences et codes » d'une fiche
+ *   …&apercu=1                                   (côté assistant) l'aperçu du propriétaire : bandeau + lecture seule
  */
 async function noopSignOut() {
   "use server";
@@ -312,6 +314,7 @@ export default async function AssistantProFixturePage({
   const owner = one(params.espace) === "proprietaire";
   const empty = one(params.etat) === "vide";
   const stockState = one(params.stock);
+  const preview = one(params.apercu) === "1";
   const month = parseMonth(one(params.mois), NOW);
   const stockCounts = counts(stockState);
   const low = lowStockKinds(stockCounts);
@@ -335,7 +338,11 @@ export default async function AssistantProFixturePage({
         back={owner ? { href: "#", label: "Équipe" } : undefined}
         tabs={
           owner ? (
-            <AssistantTabs assistantId="a1" active="commission" />
+            <AssistantTabs
+              assistantId="a1"
+              name="Alex KABORE"
+              active="commission"
+            />
           ) : undefined
         }
         payoutActions={(payoutId) => (
@@ -485,8 +492,22 @@ export default async function AssistantProFixturePage({
       }
       admin={{ name: "Alex Kaboré", email: "alex@exemple.com" }}
       signOutAction={noopSignOut}
+      signOutLabel={preview ? "Quitter l'aperçu" : undefined}
     >
-      {body}
+      {preview ? (
+        <>
+          <AssistantPreviewBanner name="Alex Kaboré" stopAction={noopSignOut} />
+          <fieldset
+            disabled
+            data-apercu="lecture-seule"
+            className="m-0 min-w-0 border-0 p-0"
+          >
+            {body}
+          </fieldset>
+        </>
+      ) : (
+        body
+      )}
     </AdminShell>
   );
 }

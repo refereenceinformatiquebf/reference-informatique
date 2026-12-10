@@ -7,6 +7,7 @@ import {
 } from "@/components/admin/ui";
 import { AdminAction } from "@/components/admin/admin-action";
 import { AssistantCard } from "@/components/admin/team-overview";
+import { ViewAsButton } from "@/components/admin/view-as-button";
 import { IconGroupe } from "@/components/icons";
 import { requireAdmin } from "@/lib/auth/dal";
 import { getTeamOverview } from "@/lib/team/queries";
@@ -43,6 +44,17 @@ export default async function AdminTeamPage() {
               assistant={assistant}
               actions={
                 <>
+                  <ViewAsButton
+                    assistantId={assistant.id}
+                    name={assistant.name}
+                  />
+                  <ActionButton
+                    href="/admin/licences-assistant#ajouter"
+                    variant="secondary"
+                    size="sm"
+                  >
+                    Ajouter des licences
+                  </ActionButton>
                   <ActionButton
                     href={"/admin/equipe/" + assistant.id}
                     variant="secondary"

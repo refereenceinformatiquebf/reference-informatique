@@ -20,6 +20,7 @@ export function AdminShell({
   mode,
   admin,
   signOutAction,
+  signOutLabel,
   activePath,
   space = "admin",
   children,
@@ -33,6 +34,8 @@ export function AdminShell({
   mode: PaymentMode;
   admin: { name: string; email: string };
   signOutAction: () => Promise<void>;
+  /** Libellé de la sortie du menu du profil (« Se déconnecter » par défaut). */
+  signOutLabel?: string;
   children: ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -86,6 +89,7 @@ export function AdminShell({
           mode={mode}
           admin={admin}
           signOutAction={signOutAction}
+          signOutLabel={signOutLabel}
           onOpenMenu={() => setMenuOpen(true)}
           space={space}
         />

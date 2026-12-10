@@ -74,7 +74,13 @@ export default async function AdminAssistantCommissionPage({
       title={assistant.name}
       subtitle={assistant.email ?? "Assistant"}
       back={{ href: "/admin/equipe", label: "Équipe" }}
-      tabs={<AssistantTabs assistantId={assistant.id} active="commission" />}
+      tabs={
+        <AssistantTabs
+          assistantId={assistant.id}
+          name={assistant.name}
+          active="commission"
+        />
+      }
       payoutActions={(payoutId) => (
         <AdminAction
           action={voidPayoutAction}

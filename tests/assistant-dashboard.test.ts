@@ -515,7 +515,7 @@ describe("isolation du tableau de bord (lecture du code)", () => {
 
   it("la page de l'assistant revérifie le rôle et ne charge que SON tableau de bord", () => {
     const page = read("app/assistant/page.tsx");
-    assert.match(page, /requireAssistant\(\)/);
+    assert.match(page, /requireAssistantView\(\)/);
     assert.match(page, /loadAssistantDashboard\(assistant,/);
     assert.doesNotMatch(page, /searchParams[^;]*assistant\b.*id/);
   });

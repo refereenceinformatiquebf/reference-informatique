@@ -1,4 +1,5 @@
 import {
+  Money,
   Panel,
   ResponsiveTable,
   RowLink,
@@ -21,7 +22,7 @@ function Tile({
   detail,
 }: {
   label: string;
-  value: string | number;
+  value: React.ReactNode;
   detail?: React.ReactNode;
 }) {
   return (
@@ -101,7 +102,7 @@ export function AssistantCard({
         />
         <Tile
           label="Montant créé"
-          value={formatPrice(orders.amountCreated)}
+          value={<Money amount={orders.amountCreated} />}
           detail={`dont payé : ${formatPrice(orders.amountPaid)}`}
         />
         <Tile
@@ -119,15 +120,15 @@ export function AssistantCard({
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Tile
               label="Gagnée"
-              value={formatPrice(commission.earned)}
+              value={<Money amount={commission.earned} />}
               detail="Depuis le début"
             />
-            <Tile label="Versée" value={formatPrice(commission.paid)} />
+            <Tile label="Versée" value={<Money amount={commission.paid} />} />
             <Tile
               label={
                 commission.balance < 0 ? "Avance à déduire" : "Reste à verser"
               }
-              value={formatPrice(Math.abs(commission.balance))}
+              value={<Money amount={Math.abs(commission.balance)} />}
               detail={
                 commission.balance > 0
                   ? "À payer à l'assistant"
@@ -161,7 +162,7 @@ export function AssistantCard({
           />
           <Tile
             label="Montant déclaré"
-            value={formatPrice(clients.summary.declaredAmount)}
+            value={<Money amount={clients.summary.declaredAmount} />}
             detail="Somme des montants saisis sur ses fiches"
           />
           <Tile

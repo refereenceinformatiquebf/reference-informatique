@@ -84,7 +84,7 @@ describe("pages de l'assistant", () => {
       "app/assistant/commandes/page.tsx",
       "app/assistant/commandes/nouvelle/page.tsx",
     ]) {
-      assert.match(read(file), /requireAssistant\(\)/, file);
+      assert.match(read(file), /requireAssistantView\(\)/, file);
     }
   });
 

@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { canonicalProductRedirect } from "@/lib/catalog/paths";
 import { areaOf, decideAccess, type AppRole } from "@/lib/auth/access";
+import { PREVIEW_COOKIE } from "@/lib/auth/assistant-view";
 
 // Décision d'architecture (voir PLAYBOOK-CONSTRUCTION.md, Étape 3) :
 // depuis Next.js 16, ce fichier remplace `middleware.ts` — le nom a changé
@@ -100,6 +101,7 @@ export async function proxy(request: NextRequest) {
       const decision = decideAccess(
         (profile?.role as AppRole | undefined) ?? "CLIENT",
         path,
+        { viewAs: request.cookies.has(PREVIEW_COOKIE) },
       );
       if (!decision.allow) {
         return NextResponse.redirect(new URL(decision.to, request.url));

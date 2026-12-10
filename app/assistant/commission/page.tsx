@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { CommissionUnavailable } from "@/components/assistant/commission-unavailable";
 import { CommissionView } from "@/components/assistant/commission-view";
-import { requireAssistant } from "@/lib/auth/dal";
+import { requireAssistantView } from "@/lib/auth/dal";
 import { parseMonth, percentLabel } from "@/lib/assistant/commission";
 import { loadCommission } from "@/lib/assistant/commission-server";
 
@@ -17,7 +17,7 @@ export default async function AssistantCommissionPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const assistant = await requireAssistant();
+  const assistant = await requireAssistantView();
   const params = await searchParams;
   const now = new Date();
   const raw = Array.isArray(params.mois) ? params.mois[0] : params.mois;
@@ -38,7 +38,7 @@ export default async function AssistantCommissionPage({
       data={data}
       month={month}
       basePath="/assistant/commission"
-      pdfHref={`/api/commission/releve?mois=${month}`}
+      pdfHref={`/api/commission/releve?mois=${month}&assistant=${assistant.id}`}
       mode="assistant"
       title="Ma commission"
       subtitle={

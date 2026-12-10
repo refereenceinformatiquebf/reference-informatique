@@ -1,7 +1,13 @@
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin/admin-shell";
-import { AdminHeader, EmptyState, Panel } from "@/components/admin/ui";
+import {
+  ActionButton,
+  AdminHeader,
+  EmptyState,
+  Panel,
+} from "@/components/admin/ui";
 import { AssistantCard } from "@/components/admin/team-overview";
+import { ViewAsButton } from "@/components/admin/view-as-button";
 import { AddAssistantForm } from "@/app/admin/equipe/add-assistant-form";
 import { IconGroupe } from "@/components/icons";
 import { buildAdminAlerts, buildAdminNav } from "@/lib/admin/nav";
@@ -167,7 +173,32 @@ export default async function TeamFixturePage({
           </Panel>
         ) : (
           ASSISTANTS.map((assistant) => (
-            <AssistantCard key={assistant.id} assistant={assistant} now={NOW} />
+            <AssistantCard
+              key={assistant.id}
+              assistant={assistant}
+              now={NOW}
+              actions={
+                <>
+                  <ViewAsButton
+                    assistantId={assistant.id}
+                    name={assistant.name}
+                  />
+                  <ActionButton
+                    href="/admin/licences-assistant#ajouter"
+                    variant="secondary"
+                    size="sm"
+                  >
+                    Ajouter des licences
+                  </ActionButton>
+                  <ActionButton href="#" variant="secondary" size="sm">
+                    Tableau de bord
+                  </ActionButton>
+                  <ActionButton href="#" variant="ghost" size="sm">
+                    Retirer
+                  </ActionButton>
+                </>
+              }
+            />
           ))
         )}
         <Panel title="Ajouter un assistant">

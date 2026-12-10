@@ -135,7 +135,7 @@ describe("pages", () => {
       "app/assistant/clients/[id]/page.tsx",
       "app/assistant/clients/[id]/modifier/page.tsx",
     ]) {
-      assert.match(read(file), /requireAssistant\(\)/, file);
+      assert.match(read(file), /requireAssistantView\(\)/, file);
     }
   });
 

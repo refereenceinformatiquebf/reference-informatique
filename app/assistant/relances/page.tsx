@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { AdminHeader } from "@/components/admin/ui";
-import { requireAssistant } from "@/lib/auth/dal";
+import { requireAssistantView } from "@/lib/auth/dal";
 import { OrderCards } from "@/components/assistant/order-cards";
 import { getFollowUps } from "@/lib/assistant/queries";
 import {
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AssistantFollowUpsPage() {
   // Le rôle est revérifié ici : un layout ne se rejoue pas à chaque navigation.
-  await requireAssistant();
+  await requireAssistantView();
   const rows = await getFollowUps();
   const fresh = rows.filter((row) => !row.lastChase).length;
 

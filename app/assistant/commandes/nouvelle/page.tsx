@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { AdminHeader, Panel } from "@/components/admin/ui";
 import { getAllProducts } from "@/lib/catalog/live";
-import { requireAssistant } from "@/lib/auth/dal";
+import { requireAssistantView } from "@/lib/auth/dal";
 import { AssistantOrderForm } from "./assistant-order-form";
 
 export const metadata: Metadata = { title: "Nouvelle commande" };
 export const dynamic = "force-dynamic";
 
 export default async function NewAssistantOrderPage() {
-  await requireAssistant();
+  await requireAssistantView();
   const products = await getAllProducts();
   return (
     <>

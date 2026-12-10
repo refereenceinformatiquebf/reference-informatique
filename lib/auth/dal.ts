@@ -1,9 +1,14 @@
 import "server-only";
 import { cache } from "react";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma/client";
 import { homeFor } from "@/lib/auth/access";
+import {
+  PREVIEW_COOKIE,
+  resolveAssistantView,
+} from "@/lib/auth/assistant-view";
 
 /**
  * Data Access Layer — point d'entrée unique pour vérifier une session côté
@@ -106,6 +111,44 @@ export async function requireAssistant() {
     redirect(homeFor(profile.role));
   }
   return profile;
+}
+
+const resolveAssistantPage = cache(async () => {
+  const viewer = await requireProfile();
+  const jar = await cookies();
+  const result = await resolveAssistantView({
+    viewer,
+    cookie: jar.get(PREVIEW_COOKIE)?.value,
+    adminVerified: async () => {
+      const assurance = await getAdminAssurance();
+      return !(assurance.enrolled && !assurance.verified);
+    },
+    loadAssistant: (id) => prisma.profile.findUnique({ where: { id } }),
+  });
+  return { viewer, result };
+});
+
+/**
+ * À appeler dans toute PAGE (jamais dans une action) de /assistant : l'assistant y voit son
+ * espace ; l'administrateur y voit celui de l'assistant qu'il a choisi (« voir comme »), en
+ * lecture seule. Renvoie toujours le profil de l'ASSISTANT : toutes les lectures sont donc
+ * filtrées sur lui, comme chez lui. Les ACTIONS gardent requireAssistant : un administrateur
+ * en aperçu y est refusé, il ne peut rien faire à la place de l'assistant.
+ */
+export async function requireAssistantView() {
+  const { viewer, result } = await resolveAssistantPage();
+  if (result.mode === "denied") redirect(homeFor(viewer.role));
+  return result.profile;
+}
+
+/** Aperçu en cours (administrateur qui regarde l'espace d'un assistant), ou null. */
+export async function getAssistantPreview() {
+  const { result } = await resolveAssistantPage();
+  if (result.mode !== "preview") return null;
+  return {
+    assistantId: result.profile.id,
+    assistantName: result.profile.name || result.profile.email || "l'assistant",
+  };
 }
 
 /**

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { AssistantDashboardView } from "@/components/assistant/dashboard-view";
-import { requireAssistant } from "@/lib/auth/dal";
+import { requireAssistantView } from "@/lib/auth/dal";
 import { parsePeriod } from "@/lib/assistant/dashboard";
 import { loadAssistantDashboard } from "@/lib/assistant/dashboard-queries";
 
@@ -18,7 +18,7 @@ export default async function AssistantDashboardPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   // Le rôle est revérifié ici : un layout ne se rejoue pas à chaque navigation.
-  const assistant = await requireAssistant();
+  const assistant = await requireAssistantView();
   const period = parsePeriod((await searchParams).periode);
   const now = new Date();
   const data = await loadAssistantDashboard(assistant, period.days, now);

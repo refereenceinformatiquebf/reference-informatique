@@ -3,7 +3,7 @@ import { AdminHeader, Panel } from "@/components/admin/ui";
 import { ClientForm } from "@/components/whatsapp-clients/client-form";
 import { EMPTY_CLIENT_VALUES } from "@/components/whatsapp-clients/form-values";
 import { EmailPreview } from "@/components/whatsapp-clients/email-preview";
-import { requireAssistant } from "@/lib/auth/dal";
+import { requireAssistantView } from "@/lib/auth/dal";
 import { createClientAction } from "@/lib/actions/assistant/clients";
 import { renderWhatsappClientConfirmationPreview } from "@/lib/email/send";
 import { suggestServices, todayIso } from "@/lib/whatsapp-clients/rules";
@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Nouveau client WhatsApp" };
 export const dynamic = "force-dynamic";
 
 export default async function NewAssistantClientPage() {
-  const assistant = await requireAssistant();
+  const assistant = await requireAssistantView();
   const actor: StaffActor = {
     id: assistant.id,
     email: assistant.email,

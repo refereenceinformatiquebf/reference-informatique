@@ -5,8 +5,9 @@
  * l'administrateur.
  *
  * Principe : l'assistant n'entre jamais dans /admin (même pas une page « entrouverte »),
- * l'administrateur n'a pas besoin de /assistant, un client n'entre ni dans l'un ni
- * dans l'autre.
+ * l'administrateur n'a pas besoin de /assistant — SAUF en aperçu (« voir comme », cookie
+ * présent) —, un client n'entre ni dans l'un ni dans l'autre. Le cookie ne fait qu'ouvrir la
+ * porte ici : la page revérifie tout (administrateur vérifié, cible = assistant).
  */
 
 export type AppRole = "CLIENT" | "ADMIN" | "ASSISTANT";
@@ -43,6 +44,7 @@ export function homeFor(role: AppRole): string {
 export function decideAccess(
   role: AppRole | null,
   pathname: string,
+  options: { viewAs?: boolean } = {},
 ): AccessDecision {
   const area = areaOf(pathname);
   if (area === "public") return { allow: true };
@@ -51,5 +53,8 @@ export function decideAccess(
   if (area === "client") return { allow: true };
   if (area === "admin" && role === "ADMIN") return { allow: true };
   if (area === "assistant" && role === "ASSISTANT") return { allow: true };
+  if (area === "assistant" && role === "ADMIN" && options.viewAs) {
+    return { allow: true };
+  }
   return { allow: false, to: homeFor(role), keepNext: false };
 }

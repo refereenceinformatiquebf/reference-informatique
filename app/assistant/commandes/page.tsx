@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AdminHeader, ActionButton } from "@/components/admin/ui";
 import { OrderCards } from "@/components/assistant/order-cards";
 import { IconPlus } from "@/components/icons";
-import { requireAssistant } from "@/lib/auth/dal";
+import { requireAssistantView } from "@/lib/auth/dal";
 import { listAssistantOrders } from "@/lib/assistant/queries";
 
 export const metadata: Metadata = { title: "Mes commandes" };
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function AssistantOrdersPage({
   searchParams,
 }: PageProps<"/assistant/commandes">) {
-  const assistant = await requireAssistant();
+  const assistant = await requireAssistantView();
   const { cree } = await searchParams;
   const rows = await listAssistantOrders(assistant.id);
   const paid = rows.filter((row) => row.status === "PAYE").length;
