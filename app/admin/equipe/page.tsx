@@ -1,5 +1,10 @@
 import type { Metadata } from "next";
-import { AdminHeader, EmptyState, Panel } from "@/components/admin/ui";
+import {
+  ActionButton,
+  AdminHeader,
+  EmptyState,
+  Panel,
+} from "@/components/admin/ui";
 import { AdminAction } from "@/components/admin/admin-action";
 import { AssistantCard } from "@/components/admin/team-overview";
 import { IconGroupe } from "@/components/icons";
@@ -37,20 +42,29 @@ export default async function AdminTeamPage() {
               key={assistant.id}
               assistant={assistant}
               actions={
-                <AdminAction
-                  action={removeAssistantAction}
-                  hidden={{ profileId: assistant.id }}
-                  label="Retirer"
-                  variant="ghost"
-                  confirm={{
-                    title: `Retirer ${assistant.name} de l'équipe ?`,
-                    description:
-                      "Cette personne perd l'accès à l'espace assistant. Son compte client reste, et les commandes qu'elle a créées aussi.",
-                    confirmLabel: "Retirer",
-                    reasonLabel: "Motif (journalisé)",
-                    reasonRequired: true,
-                  }}
-                />
+                <>
+                  <ActionButton
+                    href={"/admin/equipe/" + assistant.id}
+                    variant="secondary"
+                    size="sm"
+                  >
+                    Tableau de bord
+                  </ActionButton>
+                  <AdminAction
+                    action={removeAssistantAction}
+                    hidden={{ profileId: assistant.id }}
+                    label="Retirer"
+                    variant="ghost"
+                    confirm={{
+                      title: `Retirer ${assistant.name} de l'équipe ?`,
+                      description:
+                        "Cette personne perd l'accès à l'espace assistant. Son compte client reste, et les commandes qu'elle a créées aussi.",
+                      confirmLabel: "Retirer",
+                      reasonLabel: "Motif (journalisé)",
+                      reasonRequired: true,
+                    }}
+                  />
+                </>
               }
             />
           ))

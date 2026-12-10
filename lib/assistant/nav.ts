@@ -1,6 +1,6 @@
 import type { AdminAlert, AdminNavGroup } from "@/lib/admin/nav";
 
-/** Menu de l'assistant : cinq entrées, rien d'autre (aucun lien vers l'administration). */
+/** Menu de l'assistant : six entrées, rien d'autre (aucun lien vers l'administration). */
 export function buildAssistantNav(followUps: number): AdminNavGroup[] {
   return [
     {
@@ -8,9 +8,14 @@ export function buildAssistantNav(followUps: number): AdminNavGroup[] {
       items: [
         {
           href: "/assistant",
+          label: "Tableau de bord",
+          icon: "tableau",
+          exact: true,
+        },
+        {
+          href: "/assistant/relances",
           label: "À relancer",
           icon: "relances",
-          exact: true,
           badge: followUps,
         },
         {
@@ -54,7 +59,7 @@ export function buildAssistantAlerts(followUps: number): AdminAlert[] {
           label: "Commandes à relancer",
           detail: "Paiement non terminé depuis plus d'une heure",
           count: followUps,
-          href: "/assistant",
+          href: "/assistant/relances",
           icon: "relances",
         },
       ]

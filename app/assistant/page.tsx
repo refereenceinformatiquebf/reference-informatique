@@ -1,41 +1,46 @@
 import type { Metadata } from "next";
-import { AdminHeader } from "@/components/admin/ui";
+import { AssistantDashboardView } from "@/components/assistant/dashboard-view";
 import { requireAssistant } from "@/lib/auth/dal";
-import { OrderCards } from "@/components/assistant/order-cards";
-import { getFollowUps } from "@/lib/assistant/queries";
-import {
-  FOLLOW_UP_MAX_AGE_DAYS,
-  FOLLOW_UP_MIN_AGE_HOURS,
-} from "@/lib/assistant/rules";
+import { parsePeriod } from "@/lib/assistant/dashboard";
+import { loadAssistantDashboard } from "@/lib/assistant/dashboard-queries";
 
-export const metadata: Metadata = { title: "Commandes à relancer" };
+export const metadata: Metadata = { title: "Tableau de bord" };
 export const dynamic = "force-dynamic";
 
-export default async function AssistantFollowUpsPage() {
+/**
+ * Accueil de l'assistant : SON chiffre d'affaires (commandes manuelles payées et clients WhatsApp),
+ * sa progression et ses relances. Rien d'autre : jamais les ventes de la boutique ni celles d'un
+ * autre assistant (voir lib/assistant/dashboard-queries.ts).
+ */
+export default async function AssistantDashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   // Le rôle est revérifié ici : un layout ne se rejoue pas à chaque navigation.
-  await requireAssistant();
-  const rows = await getFollowUps();
-  const fresh = rows.filter((row) => !row.lastChase).length;
+  const assistant = await requireAssistant();
+  const period = parsePeriod((await searchParams).periode);
+  const now = new Date();
+  const data = await loadAssistantDashboard(assistant, period.days, now);
+  const firstName = assistant.name.split(" ")[0] || assistant.name;
 
   return (
-    <>
-      <AdminHeader
-        title="Commandes à relancer"
-        subtitle={`Paiements non terminés depuis au moins ${FOLLOW_UP_MIN_AGE_HOURS} heure, sur les ${FOLLOW_UP_MAX_AGE_DAYS} derniers jours.${
-          rows.length > 0
-            ? ` ${rows.length} à traiter, dont ${fresh} jamais relancée${fresh > 1 ? "s" : ""}.`
-            : ""
-        }`}
-      />
-      <OrderCards
-        rows={rows}
-        chaseActions
-        empty={{
-          title: "Rien à relancer pour l'instant",
-          description:
-            "Les commandes dont le paiement n'est pas terminé apparaissent ici au bout d'une heure.",
-        }}
-      />
-    </>
+    <AssistantDashboardView
+      data={data}
+      period={period}
+      basePath="/assistant"
+      mode="assistant"
+      title={`Bonjour ${firstName}`}
+      subtitle="Votre tableau de bord"
+      links={{
+        followUps: "/assistant/relances",
+        newClient: "/assistant/clients/nouveau",
+        newOrder: "/assistant/commandes/nouvelle",
+        clientBase: "/assistant/clients",
+        clientList: "/assistant/clients",
+        orderList: "/assistant/commandes",
+      }}
+      now={now}
+    />
   );
 }
