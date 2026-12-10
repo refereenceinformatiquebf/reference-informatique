@@ -137,6 +137,25 @@ export function parseImportText(
   return report;
 }
 
+/**
+ * Valeurs d'un type trouvées dans le TEXTE d'un PDF de lot (extrait page par page) : on ne garde que
+ * les éléments qui ont exactement la forme attendue. Les numéros de ticket (#0001), les libellés et
+ * les dates n'en ont pas la forme. Sans doublon, dans l'ordre d'apparition.
+ */
+export function extractValues(text: string, kind: StockKind): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const token of text
+    .replace(/[\u2010-\u2015\u2212]/g, "-")
+    .split(/[\s\u00a0]+/)) {
+    const value = token.toUpperCase();
+    if (!PATTERNS[kind].test(value) || seen.has(value)) continue;
+    seen.add(value);
+    out.push(value);
+  }
+  return out;
+}
+
 /* ------------------------------------------------------------------ messages */
 
 /**

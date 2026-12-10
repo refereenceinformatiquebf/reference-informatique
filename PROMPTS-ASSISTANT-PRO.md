@@ -90,8 +90,8 @@ bord ; bout en bout sur la vraie base ; PDF valide.
 
 - [x] 9 Tableau de bord
 - [ ] 10 Base de données
-- [ ] 11 Stock
-- [ ] 12 Import du premier lot
+- [x] 11 Stock
+- [x] 12 Import du premier lot (script prêt, contrôle fait : le lot 3 est entièrement neuf ; écriture en production en attente d’accord)
 - [ ] 13 Commission
 - [ ] 14 Espace de l'assistant
 - [ ] 15 Vue du propriétaire

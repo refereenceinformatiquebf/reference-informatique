@@ -12,6 +12,7 @@ import {
   cleanReason,
   clientMessage,
   detectKind,
+  extractValues,
   isGoodReason,
   isStockId,
   isStockKind,
@@ -131,6 +132,37 @@ describe("import par texte collé", () => {
     const codes = Array.from({ length: 50 }, (_, i) => String(1000 + i * 7));
     const report = parseImportText(codes.join("\n"), "CODE_4");
     assert.equal(report.items.length, 50);
+  });
+});
+
+describe("extraction depuis le texte d'un PDF de lot", () => {
+  const pdfText = `L'Expert du Numérique Licences en ligne — Lot 2/10
+#0001 ${ONLINE} Licence en ligne Connexion requise #0002 EXPERT-DU-NUMERIQUE-AYP4W-7MS3X
+#0003 ${ONLINE}`;
+
+  it("garde les licences de la bonne forme, sans doublon, dans l'ordre", () => {
+    assert.deepEqual(extractValues(pdfText, "LICENCE_EN_LIGNE"), [
+      ONLINE,
+      "EXPERT-DU-NUMERIQUE-AYP4W-7MS3X",
+    ]);
+  });
+
+  it("ignore numéros de ticket, libellés et valeurs d'un autre type", () => {
+    assert.deepEqual(extractValues(pdfText, "CODE_4"), []);
+    assert.deepEqual(extractValues(pdfText, "LICENCE_HORS_LIGNE"), []);
+  });
+
+  it("codes à 4 chiffres : isolés seulement (jamais #0001, 2/10, ni un nombre plus long)", () => {
+    const text =
+      "Codes d'activation — Lot 2/10 #0001 Code : 6653 expertdunumerique.com/activation 12345 6653 #0002 1743";
+    assert.deepEqual(extractValues(text, "CODE_4"), ["6653", "1743"]);
+  });
+
+  it("tirets typographiques et minuscules d'un copier-coller", () => {
+    assert.deepEqual(
+      extractValues("expert‑krxqp–mynaa—7dvsx", "LICENCE_HORS_LIGNE"),
+      [OFFLINE],
+    );
   });
 });
 
