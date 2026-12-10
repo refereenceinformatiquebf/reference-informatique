@@ -41,7 +41,7 @@ export function StockHistory({
             <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
               <div className="min-w-0">
                 <p className="text-ink text-sm font-semibold break-words">
-                  {item.clientName ?? "Client"}
+                  {item.clientName ?? "Client non précisé"}
                 </p>
                 <p className="text-ink-faint text-xs">
                   {item.sentAt ? formatShortDateTime(item.sentAt, now) : "—"}

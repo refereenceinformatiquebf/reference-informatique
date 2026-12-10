@@ -182,7 +182,8 @@ export async function itemsForClient(
 
 export type DrawInput = {
   kind: StockKind;
-  clientName: string;
+  /** Facultatif : l'assistant peut simplement prendre la valeur et la donner lui-même au client. */
+  clientName: string | null;
   clientPhone: string | null;
   /** Fiche « Clients WhatsApp » liée (l'assistant ne peut lier que SES fiches). */
   whatsappClientId?: string | null;
@@ -190,20 +191,23 @@ export type DrawInput = {
 };
 
 /**
- * Prend la prochaine valeur disponible d'un type et l'attribue à ce client. Atomique : jamais deux
- * clients avec la même valeur, même en cas de double clic ou de deux assistants simultanés.
+ * Prend la prochaine valeur disponible d'un type, pour un client précis ou non. Atomique : jamais deux
+ * clients avec la même valeur, même en cas de double clic ou de deux assistants simultanés. La valeur
+ * est de toute façon attribuée à l'assistant qui la prend (suivi du stock) ; le client est facultatif.
  */
 export async function drawItem(
   actor: StockActor,
   input: DrawInput,
   db: Db = prisma,
 ): Promise<{ ok: true; item: StockItemView } | Failure> {
-  const clientName = input.clientName.replace(/\s+/g, " ").trim();
-  if (clientName.length < 2) {
+  const clientName =
+    (input.clientName ?? "").replace(/\s+/g, " ").trim() || null;
+  if (clientName !== null && clientName.length < 2) {
     return {
       ok: false,
       code: "invalid",
-      message: "Indiquez le nom du client.",
+      message:
+        "Le nom du client est trop court : donnez-le en entier, ou laissez le champ vide.",
     };
   }
 

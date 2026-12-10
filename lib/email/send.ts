@@ -404,6 +404,25 @@ export async function sendPendingOrdersDigest(rows: PendingOrderDigestRow[]) {
   });
 }
 
+/**
+ * Le même rapport, adressé AUX ASSISTANTS : c'est eux qui relancent désormais. Jamais d'adresse
+ * e-mail de client dans les lignes, et le lien mène à leur espace (voir lib/checkout/call-digest.ts).
+ * Un envoi par assistant : chacun reçoit son propre message.
+ */
+export async function sendAssistantFollowUpDigest(
+  recipients: Recipient[],
+  rows: PendingOrderDigestRow[],
+) {
+  for (const recipient of recipients) {
+    await sendEmail({
+      to: [recipient],
+      subject: `${rows.length} commande${rows.length > 1 ? "s" : ""} à relancer`,
+      react: PendingOrdersDigestEmail({ rows, audience: "assistant" }),
+      template: "pending-orders-digest",
+    });
+  }
+}
+
 export async function sendDeliveryUpdate(params: {
   to: string;
   clientName: string;

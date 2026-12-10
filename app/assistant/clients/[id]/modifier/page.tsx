@@ -6,6 +6,7 @@ import { toFormValues } from "@/components/whatsapp-clients/form-values";
 import { requireAssistantView } from "@/lib/auth/dal";
 import { updateClientAction } from "@/lib/actions/assistant/clients";
 import {
+  editStatus,
   fullName,
   isClientId,
   suggestServices,
@@ -44,6 +45,27 @@ export default async function EditAssistantClientPage({
   // Fiche d'un autre assistant, inexistante ou archivée : pas de formulaire.
   if (!found || found.client.archivedAt) notFound();
   const { client } = found;
+  const edit = editStatus(actor, client);
+  // Plus de 24 h depuis l'enregistrement : pas de formulaire non plus (le serveur refuse de toute façon).
+  if (!edit.allowed) {
+    return (
+      <>
+        <AdminHeader
+          back={{
+            href: `/assistant/clients/${client.id}`,
+            label: "Retour à la fiche",
+          }}
+          title={fullName(client)}
+          subtitle="Cette fiche n'est plus modifiable."
+        />
+        <Panel className="max-w-3xl">
+          <p role="note" className="text-ink-soft text-sm">
+            {edit.note}
+          </p>
+        </Panel>
+      </>
+    );
+  }
 
   return (
     <>
@@ -66,6 +88,7 @@ export default async function EditAssistantClientPage({
           detailBase="/assistant/clients"
           cancelHref={`/assistant/clients/${client.id}`}
           receiptNumber={client.receiptNumber}
+          editNote={edit.note}
         />
       </Panel>
     </>

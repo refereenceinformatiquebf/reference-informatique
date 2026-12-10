@@ -77,6 +77,69 @@ export function canDeleteClient(actor: Actor): boolean {
   return actor.role === "ADMIN";
 }
 
+/**
+ * Fenêtre de correction : l'assistant peut modifier (ou archiver) une fiche qu'il vient
+ * d'enregistrer pendant 24 h seulement. Passé ce délai, la fiche est figée pour lui : les chiffres
+ * (montants, commission) ne peuvent plus bouger sans le propriétaire, qui peut toujours corriger.
+ */
+export const ASSISTANT_EDIT_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export const EDIT_LOCKED_MESSAGE =
+  "Cette fiche a été enregistrée il y a plus de 24 h : elle ne peut plus être modifiée. Pour une correction, contactez le propriétaire.";
+
+/** Temps restant pour modifier une fiche (en ms, jamais négatif). */
+export function editTimeLeftMs(
+  client: { createdAt: Date },
+  now: Date = new Date(),
+): number {
+  return Math.max(
+    0,
+    client.createdAt.getTime() + ASSISTANT_EDIT_WINDOW_MS - now.getTime(),
+  );
+}
+
+/** L'administrateur modifie toujours ; l'assistant seulement ses fiches de moins de 24 h. */
+export function canEditClient(
+  actor: Actor,
+  client: { createdById: string | null; createdAt: Date },
+  now: Date = new Date(),
+): boolean {
+  if (actor.role === "ADMIN") return true;
+  if (!canAccessClient(actor, client)) return false;
+  return editTimeLeftMs(client, now) > 0;
+}
+
+/** « 5 h 12 min », « 42 min », « moins d'une minute » : ce qu'il reste pour corriger. */
+export function editTimeLeftLabel(ms: number): string {
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 1) return "moins d'une minute";
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${rest} min`;
+  return rest === 0
+    ? `${hours} h`
+    : `${hours} h ${String(rest).padStart(2, "0")}`;
+}
+
+/**
+ * Ce que la page de la fiche doit montrer à l'assistant : peut-il encore modifier, et une phrase
+ * claire (temps restant, ou verrou). L'administrateur n'a jamais de limite.
+ */
+export function editStatus(
+  actor: Actor,
+  client: { createdById: string | null; createdAt: Date },
+  now: Date = new Date(),
+): { allowed: boolean; note: string | null } {
+  if (actor.role === "ADMIN") return { allowed: true, note: null };
+  if (canEditClient(actor, client, now)) {
+    return {
+      allowed: true,
+      note: `Vous pouvez encore modifier cette fiche pendant ${editTimeLeftLabel(editTimeLeftMs(client, now))} (24 h après l'enregistrement).`,
+    };
+  }
+  return { allowed: false, note: EDIT_LOCKED_MESSAGE };
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function isClientId(value: string): boolean {
   return UUID.test(value);

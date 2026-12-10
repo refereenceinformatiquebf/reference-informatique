@@ -16,7 +16,12 @@ import {
 } from "@/lib/actions/assistant/clients";
 import { renderWhatsappClientConfirmationPreview } from "@/lib/email/send";
 import { flashMessage } from "@/lib/whatsapp-clients/actions-core";
-import { fullName, isClientId, paramFlash } from "@/lib/whatsapp-clients/rules";
+import {
+  editStatus,
+  fullName,
+  isClientId,
+  paramFlash,
+} from "@/lib/whatsapp-clients/rules";
 import {
   getClient,
   getEmailsEnabled,
@@ -90,6 +95,7 @@ export default async function AssistantClientPage({
             emailsEnabled={emailsEnabled}
             receiptHref={`/api/recu/client/${client.id}`}
             editHref={`/assistant/clients/${client.id}/modifier`}
+            edit={editStatus(actor, client)}
             actions={{
               contacted: markContactedAction,
               sendEmail: sendClientEmailAction,

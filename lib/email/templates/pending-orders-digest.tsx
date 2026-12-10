@@ -39,10 +39,16 @@ const whatsappButton = {
 };
 
 /** Rapport 9h/13h/19h des commandes non finalisées (voir lib/checkout/call-digest.ts) — relance manuelle par téléphone/WhatsApp. */
+/**
+ * `audience` « assistant » : le rapport que reçoit l'assistant. Même mise en page, mais le texte rappelle que
+ * le paiement a été vérifié et le lien mène à SON espace (jamais à l'administration).
+ */
 export function PendingOrdersDigestEmail({
   rows,
+  audience = "admin",
 }: {
   rows: PendingOrderDigestRow[];
+  audience?: "admin" | "assistant";
 }) {
   if (rows.length === 0) {
     return (
@@ -64,10 +70,13 @@ export function PendingOrdersDigestEmail({
       heading={`${rows.length} commande${rows.length > 1 ? "s" : ""} en attente à relancer`}
     >
       <Text style={emailTextStyle}>
-        Ces commandes n&apos;ont pas encore été payées. Un clic sur « Relancer
-        sur WhatsApp » ouvre la conversation avec le message complet déjà rédigé
-        : le nom du client, son produit, le lien pour finaliser le paiement et
-        l&apos;adresse mail où il recevra son achat.
+        {audience === "assistant"
+          ? "Le paiement de chacune de ces commandes a été vérifié : ces clients n'ont pas payé. "
+          : "Ces commandes n'ont pas encore été payées. "}
+        Un clic sur « Relancer sur WhatsApp » ouvre la conversation avec le
+        message complet déjà rédigé : le nom du client, son produit, le lien
+        pour finaliser le paiement et l&apos;adresse mail où il recevra son
+        achat.
       </Text>
       {rows.map((r) => (
         <div key={r.reference} style={rowBox}>
@@ -114,7 +123,9 @@ export function PendingOrdersDigestEmail({
               href={r.adminUrl}
               style={{ color: EMAIL_COLORS.brand, fontWeight: 700 }}
             >
-              Ouvrir la commande
+              {audience === "assistant"
+                ? "Ouvrir mes relances"
+                : "Ouvrir la commande"}
             </Link>
           </Text>
         </div>

@@ -54,18 +54,29 @@ async function noopAction(): Promise<ActionResult> {
   "use server";
   return { ok: true, message: "Action simulée." };
 }
-async function drawFixture(): Promise<DrawState> {
+async function drawFixture(
+  _state: DrawState,
+  formData: FormData,
+): Promise<DrawState> {
   "use server";
-  const text = clientMessage("CODE_4", "6653", { firstName: "Awa" });
+  // Comme le vrai serveur : un client (fiche ou nom) est FACULTATIF ; sans client, pas de lien WhatsApp.
+  const withClient =
+    String(formData.get("ficheId") ?? "") !== "" ||
+    String(formData.get("clientName") ?? "").trim() !== "";
+  const text = clientMessage("CODE_4", "6653", {
+    firstName: withClient ? "Awa" : null,
+  });
   return {
     ok: true,
-    message: "Code 4 chiffres attribué à Awa Ouédraogo.",
+    message: withClient
+      ? "Code 4 chiffres attribué à Awa Ouédraogo."
+      : "Code 4 chiffres prêt : copiez-le et donnez-le à votre client.",
     result: {
       kind: "CODE_4",
       value: "6653",
-      clientName: "Awa Ouédraogo",
+      clientName: withClient ? "Awa Ouédraogo" : null,
       text,
-      whatsappUrl: "https://wa.me/22670123456?text=Bonjour",
+      whatsappUrl: withClient ? "https://wa.me/22670123456?text=Bonjour" : null,
       ficheId: null,
     },
   };

@@ -15,6 +15,7 @@ import {
   CHASE_DEBOUNCE_MINUTES,
   FOLLOW_UP_MAX_AGE_DAYS,
   FOLLOW_UP_MIN_AGE_HOURS,
+  FOLLOW_UP_VISIBLE_FROM,
   chaseIsDuplicate,
   followUpWindow,
   isFollowUpDue,
@@ -136,11 +137,14 @@ describe("décision d'accès (rôle × chemin)", () => {
   });
 });
 
+const EARLY = new Date("2026-01-01T00:00:00Z");
+
 describe("commande à relancer", () => {
   it("fixe les bornes : une heure au moins, quatorze jours au plus", () => {
     assert.equal(FOLLOW_UP_MIN_AGE_HOURS, 1);
     assert.equal(FOLLOW_UP_MAX_AGE_DAYS, 14);
-    const { newerThan, olderThan } = followUpWindow(NOW);
+    // Premier jour visible très ancien : seule la règle des quatorze jours s'applique.
+    const { newerThan, olderThan } = followUpWindow(NOW, EARLY);
     assert.equal(olderThan.toISOString(), "2026-12-10T11:00:00.000Z");
     assert.equal(newerThan.toISOString(), "2026-11-26T12:00:00.000Z");
   });
@@ -165,6 +169,7 @@ describe("commande à relancer", () => {
       isFollowUpDue(
         { status: "EN_ATTENTE", createdAt: hoursAgo(13 * 24) },
         NOW,
+        EARLY,
       ),
       true,
     );
@@ -172,8 +177,63 @@ describe("commande à relancer", () => {
       isFollowUpDue(
         { status: "EN_ATTENTE", createdAt: hoursAgo(15 * 24) },
         NOW,
+        EARLY,
       ),
       false,
+    );
+  });
+
+  it("l'assistant ne voit que les commandes à partir du premier jour visible (10 décembre 2026)", () => {
+    assert.equal(
+      FOLLOW_UP_VISIBLE_FROM.toISOString(),
+      "2026-12-10T00:00:00.000Z",
+    );
+    const due = (iso: string, at: Date = NOW) =>
+      isFollowUpDue({ status: "EN_ATTENTE", createdAt: new Date(iso) }, at);
+    // minuit pile : incluse ; une milliseconde avant : exclue (comparaison stricte, bornes exactes)
+    assert.equal(due("2026-12-10T00:00:00.000Z"), true);
+    assert.equal(due("2026-12-09T23:59:59.999Z"), false);
+    assert.equal(due("2026-12-09T12:00:00.000Z"), false);
+    assert.equal(due("2026-12-01T12:00:00.000Z"), false);
+    assert.equal(due("2026-12-10T07:00:00.000Z"), true);
+  });
+
+  it("le premier jour visible ne bouge pas avec le temps ; au-delà de quatorze jours, l'âge reprend la main", () => {
+    const later = new Date("2026-12-20T12:00:00Z");
+    // 9 décembre = dans les quatorze jours mais AVANT le premier jour visible : toujours exclue
+    assert.equal(
+      isFollowUpDue(
+        { status: "EN_ATTENTE", createdAt: new Date("2026-12-09T12:00:00Z") },
+        later,
+      ),
+      false,
+    );
+    assert.equal(
+      isFollowUpDue(
+        { status: "EN_ATTENTE", createdAt: new Date("2026-12-11T12:00:00Z") },
+        later,
+      ),
+      true,
+    );
+    const much = new Date("2027-01-15T12:00:00Z");
+    // 10 décembre = après le premier jour visible, mais vieux de plus de quatorze jours : exclue
+    assert.equal(
+      isFollowUpDue(
+        { status: "EN_ATTENTE", createdAt: new Date("2026-12-10T05:00:00Z") },
+        much,
+      ),
+      false,
+    );
+    assert.equal(
+      isFollowUpDue(
+        { status: "EN_ATTENTE", createdAt: new Date("2027-01-10T05:00:00Z") },
+        much,
+      ),
+      true,
+    );
+    assert.equal(
+      followUpWindow(later).newerThan.toISOString(),
+      "2026-12-09T23:59:59.999Z",
     );
   });
 

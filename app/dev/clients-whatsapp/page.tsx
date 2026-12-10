@@ -19,6 +19,7 @@ import {
   renderWhatsappClientReceiptPreview,
 } from "@/lib/email/send";
 import {
+  EDIT_LOCKED_MESSAGE,
   parseClientFilters,
   suggestServices,
   summarizeClients,
@@ -212,6 +213,17 @@ export default async function ClientsWhatsappFixturePage({
   const admin = one(params.espace) === "admin";
   const view = one(params.vue) ?? "liste";
   const emailsEnabled = one(params.emails) === "1";
+  // ?edition=temps | verrou : la fenêtre de correction de 24 h de l'assistant (voir editStatus)
+  const edition = one(params.edition);
+  const edit =
+    edition === "verrou"
+      ? { allowed: false, note: EDIT_LOCKED_MESSAGE }
+      : edition === "temps"
+        ? {
+            allowed: true,
+            note: "Vous pouvez encore modifier cette fiche pendant 5 h 12 (24 h après l'enregistrement).",
+          }
+        : undefined;
   const today = "2026-12-10";
 
   const confirmation = await renderWhatsappClientConfirmationPreview({
@@ -318,6 +330,7 @@ export default async function ClientsWhatsappFixturePage({
               detailBase={space}
               cancelHref={space}
               receiptNumber={base.receiptNumber}
+              editNote={edit?.allowed ? edit.note : null}
             />
           </Panel>
         </>
@@ -353,6 +366,7 @@ export default async function ClientsWhatsappFixturePage({
                 emailsEnabled={emailsEnabled}
                 receiptHref="#recu"
                 editHref="?vue=modifier"
+                edit={edit}
                 actions={actions}
               />
               {emailsEnabled && detail.email ? (

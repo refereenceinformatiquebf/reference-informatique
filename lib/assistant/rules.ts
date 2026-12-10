@@ -19,13 +19,29 @@ export const CHASE_DEBOUNCE_MINUTES = 10;
 /** Type d'événement enregistré dans l'historique de la commande quand l'assistant relance. */
 export const CHASE_EVENT_TYPE = "RELANCE";
 
-/** Bornes de dates de la liste : plus récente que `newerThan`, plus ancienne que `olderThan`. */
-export function followUpWindow(now: Date): {
+/**
+ * Premier jour (inclus) où l'assistant voit des commandes à relancer : celles créées AVANT ne lui sont
+ * jamais montrées (l'ancien stock de paniers abandonnés n'est pas à sa charge, il repart de zéro).
+ * Le Burkina Faso est à l'heure UTC : le jour commence à 00:00 UTC.
+ */
+export const FOLLOW_UP_VISIBLE_FROM = new Date("2026-12-10T00:00:00.000Z");
+
+/**
+ * Bornes de dates de la liste : plus récente que `newerThan`, plus ancienne que `olderThan`.
+ * `newerThan` est la plus récente de deux limites : quatorze jours en arrière, ou la veille du premier
+ * jour visible (la comparaison est stricte, donc une commande créée pile à minuit est incluse).
+ */
+export function followUpWindow(
+  now: Date,
+  visibleFrom: Date = FOLLOW_UP_VISIBLE_FROM,
+): {
   newerThan: Date;
   olderThan: Date;
 } {
+  const byAge = now.getTime() - FOLLOW_UP_MAX_AGE_DAYS * DAY_MS;
+  const bySince = visibleFrom.getTime() - 1;
   return {
-    newerThan: new Date(now.getTime() - FOLLOW_UP_MAX_AGE_DAYS * DAY_MS),
+    newerThan: new Date(Math.max(byAge, bySince)),
     olderThan: new Date(now.getTime() - FOLLOW_UP_MIN_AGE_HOURS * HOUR_MS),
   };
 }
@@ -34,11 +50,12 @@ export function followUpWindow(now: Date): {
 export function isFollowUpDue(
   order: { status: string; createdAt: Date },
   now: Date,
+  visibleFrom: Date = FOLLOW_UP_VISIBLE_FROM,
 ): boolean {
   if (!(FOLLOW_UP_STATUSES as readonly string[]).includes(order.status)) {
     return false;
   }
-  const { newerThan, olderThan } = followUpWindow(now);
+  const { newerThan, olderThan } = followUpWindow(now, visibleFrom);
   const created = order.createdAt.getTime();
   return created > newerThan.getTime() && created <= olderThan.getTime();
 }

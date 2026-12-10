@@ -7,12 +7,14 @@ import { SITE } from "@/lib/site";
 import type { ReceiptData, ReceiptLegalInput } from "@/lib/receipts/model";
 import { buildClientReceiptData } from "./receipt";
 import {
+  EDIT_LOCKED_MESSAGE,
   EMAIL_REFUSAL_MESSAGES,
   EMAIL_SETTING_KEY,
   RECEIPT_REFUSAL_MESSAGES,
   EVENT,
   canAccessClient,
   canDeleteClient,
+  canEditClient,
   canSendEmail,
   findDuplicates,
   matchesQuery,
@@ -299,15 +301,23 @@ const FIELD_LABELS: [keyof ClientInput, string][] = [
   ["notes", "note"],
 ];
 
-/** Corrige une fiche. Un changement d'e-mail remet l'état d'envoi à zéro (l'ancien e-mail est parti ailleurs). */
+/**
+ * Corrige une fiche. Un changement d'e-mail remet l'état d'envoi à zéro (l'ancien e-mail est parti
+ * ailleurs). L'assistant ne peut corriger une fiche que dans les 24 h qui suivent son enregistrement ;
+ * l'administrateur, toujours.
+ */
 export async function updateClient(
   actor: StaffActor,
   id: string,
   input: ClientInput,
   db: Db = prisma,
+  now: Date = new Date(),
 ): Promise<{ ok: true; client: ClientView; changed: string[] } | Failure> {
   const current = await loadOwned(db, actor, id);
   if (!current) return NOT_FOUND;
+  if (!canEditClient(actor, current, now)) {
+    return { ok: false, code: "locked", message: EDIT_LOCKED_MESSAGE };
+  }
   if (current.archivedAt) {
     return {
       ok: false,
@@ -380,6 +390,10 @@ export async function setArchived(
 ): Promise<{ ok: true; client: ClientView } | Failure> {
   const current = await loadOwned(db, actor, id);
   if (!current) return NOT_FOUND;
+  // Archiver ou rétablir change ce que comptent les chiffres : même fenêtre de 24 h que la correction.
+  if (!canEditClient(actor, current, now)) {
+    return { ok: false, code: "locked", message: EDIT_LOCKED_MESSAGE };
+  }
   if (archived) {
     const cleaned = reason.replace(/\s+/g, " ").trim();
     if (cleaned.length < 3) {

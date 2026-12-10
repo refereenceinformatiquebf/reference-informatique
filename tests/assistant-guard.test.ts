@@ -152,6 +152,7 @@ describe("ce que l'assistant lit", () => {
       phone: "+22670123456",
       country: "Burkina Faso",
     },
+    createdById: null,
     events: [],
   };
 
@@ -162,6 +163,7 @@ describe("ce que l'assistant lit", () => {
       "canEmailReminder",
       "clientName",
       "createdAt",
+      "createdById",
       "id",
       "lastChase",
       "phone",

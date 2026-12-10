@@ -9,10 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { FieldError } from "@/components/ui/field-error";
-import { PhoneInput } from "@/components/ui/phone-input";
 import { Form } from "@/components/ui/form";
+import { PhoneField } from "@/components/whatsapp-clients/phone-field";
 import { formatDate } from "@/lib/format";
 import type { ClientFormState } from "@/lib/whatsapp-clients/actions-core";
+import { cn } from "@/lib/utils";
 
 export type ClientFormValues = {
   id?: string;
@@ -35,10 +36,15 @@ function Submit({ children }: { children: string }) {
   );
 }
 
+/** Nombre de pastilles de service proposées d'un geste (les autres restent dans la liste de saisie). */
+const MAX_CHIPS = 6;
+
 /**
- * Formulaire d'une fiche « Client WhatsApp » (création et modification), mobile d'abord. Le même
- * composant sert l'assistant et l'administration : l'action serveur et les adresses de retour sont
- * des paramètres. Le service se saisit librement, avec des suggestions.
+ * Formulaire d'une fiche « Client WhatsApp » (création et modification), pensé pour aller vite sur
+ * téléphone : prénom et nom, le pays PUIS le numéro, l'e-mail ; puis le service (une pastille d'un
+ * geste, ou à saisir), le montant, la date (AUJOURD'HUI par défaut, modifiable) et une note facultative.
+ * Le même composant sert l'assistant et l'administration : l'action serveur et les adresses de retour
+ * sont des paramètres.
  */
 export function ClientForm({
   action,
@@ -50,6 +56,7 @@ export function ClientForm({
   detailBase,
   cancelHref,
   receiptNumber,
+  editNote,
 }: {
   action: (
     state: ClientFormState,
@@ -65,6 +72,8 @@ export function ClientForm({
   cancelHref: string;
   /** Numéro du reçu déjà établi : verrouille le montant, la date et le service. */
   receiptNumber?: string | null;
+  /** Temps restant pour corriger la fiche (assistant : 24 h après l'enregistrement). */
+  editNote?: string | null;
 }) {
   const router = useRouter();
   const [state, formAction] = useActionState<ClientFormState, FormData>(
@@ -73,6 +82,8 @@ export function ClientForm({
   );
   const [phone, setPhone] = useState(values.phone);
   const [email, setEmail] = useState(values.email);
+  const [service, setService] = useState(values.serviceName);
+  const [servedOn, setServedOn] = useState(values.servedOn);
   const errors = state?.errors ?? {};
   const listId = useId();
   const locked = Boolean(receiptNumber);
@@ -90,6 +101,15 @@ export function ClientForm({
     <Form action={formAction} className="flex flex-col gap-5">
       {values.id ? (
         <input type="hidden" name="clientId" value={values.id} />
+      ) : null}
+
+      {editNote ? (
+        <p
+          role="note"
+          className="bg-brand-50 text-ink-soft rounded-md px-3 py-2 text-xs"
+        >
+          {editNote}
+        </p>
       ) : null}
 
       <fieldset className="border-line flex flex-col gap-4 rounded-lg border p-4">
@@ -121,15 +141,18 @@ export function ClientForm({
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="phone-input">Téléphone (WhatsApp)</Label>
-          <PhoneInput
+          <Label htmlFor="phone-input">Téléphone WhatsApp</Label>
+          <PhoneField
             id="phone-input"
             value={phone}
             onChange={setPhone}
             required
-            aria-invalid={Boolean(errors.phone)}
+            invalid={Boolean(errors.phone)}
           />
           <input type="hidden" name="phone" value={phone} />
+          <p className="text-ink-faint text-xs">
+            Choisissez le pays, puis tapez le numéro sans l&apos;indicatif.
+          </p>
           <FieldError message={errors.phone?.[0]} />
         </div>
         <div className="flex flex-col gap-1.5">
@@ -168,12 +191,14 @@ export function ClientForm({
           </p>
         ) : null}
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="serviceName">Nom du service payé sur WhatsApp</Label>
+          <Label htmlFor="serviceName">Service payé</Label>
           <Input
             id="serviceName"
             name="serviceName"
             list={listId}
-            defaultValue={values.serviceName}
+            value={service}
+            onChange={(event) => setService(event.target.value)}
+            placeholder="Par exemple : Activation de Windows 11"
             autoComplete="off"
             required
             readOnly={locked}
@@ -184,6 +209,30 @@ export function ClientForm({
               <option key={suggestion} value={suggestion} />
             ))}
           </datalist>
+          {!locked && suggestions.length > 0 ? (
+            <div
+              className="mt-1 flex flex-wrap gap-2"
+              role="group"
+              aria-label="Services fréquents"
+            >
+              {suggestions.slice(0, MAX_CHIPS).map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => setService(suggestion)}
+                  aria-pressed={service === suggestion}
+                  className={cn(
+                    "min-h-9 rounded-full border px-3 text-[0.8125rem] transition-colors",
+                    service === suggestion
+                      ? "border-brand bg-brand-50 text-brand-text font-medium"
+                      : "border-line-strong bg-paper text-ink-soft hover:border-brand hover:text-brand-text",
+                  )}
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <FieldError message={errors.serviceName?.[0]} />
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -210,25 +259,43 @@ export function ClientForm({
               id="servedOn"
               name="servedOn"
               type="date"
-              defaultValue={values.servedOn}
+              value={servedOn}
+              onChange={(event) => setServedOn(event.target.value)}
               max={today}
               required
               readOnly={locked}
               aria-invalid={Boolean(errors.servedOn)}
             />
+            <p className="text-ink-faint text-xs">
+              {servedOn === today ? (
+                "Aujourd'hui, par défaut. Changez-la si le paiement date d'un autre jour."
+              ) : locked ? (
+                `Le ${formatDate(servedOn)}.`
+              ) : (
+                <>
+                  Le {formatDate(servedOn)}.{" "}
+                  <button
+                    type="button"
+                    onClick={() => setServedOn(today)}
+                    className="text-brand-text font-medium underline underline-offset-2"
+                  >
+                    Remettre aujourd&apos;hui
+                  </button>
+                </>
+              )}
+            </p>
             <FieldError message={errors.servedOn?.[0]} />
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="notes">
-            Note (visible de vous et du propriétaire)
-          </Label>
+          <Label htmlFor="notes">Note (facultative)</Label>
           <Textarea
             id="notes"
             name="notes"
             rows={3}
             defaultValue={values.notes}
             maxLength={1000}
+            placeholder="Visible de vous et du propriétaire"
             aria-invalid={Boolean(errors.notes)}
           />
           <FieldError message={errors.notes?.[0]} />

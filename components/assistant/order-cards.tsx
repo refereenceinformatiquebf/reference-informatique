@@ -8,6 +8,7 @@ import {
   markChasedAction,
   remindByEmailAction,
 } from "@/lib/actions/assistant/orders";
+import { markClientPaidAction } from "@/lib/actions/assistant/payment";
 import { formatPrice, formatShortDateTime, timeAgo } from "@/lib/format";
 import { ORDER_STATUS_LABELS } from "@/lib/status-labels";
 import { cn } from "@/lib/utils";
@@ -17,17 +18,21 @@ import { cn } from "@/lib/utils";
  * jamais de tableau qui défile). Aucune adresse e-mail, aucun jeton : voir
  * lib/assistant/queries.ts.
  *
- * `chaseActions` : « J'ai relancé » et la relance par e-mail, réservés à la liste
- * « À relancer » (une commande de moins d'une heure n'est pas encore à relancer).
+ * `chaseActions` : « J'ai relancé », la relance par e-mail et « Le client a payé », réservés à la
+ * liste « À relancer » (une commande de moins d'une heure n'est pas encore à relancer).
+ * `assistantId` : « Le client a payé » est masqué sur les commandes que l'assistant a créées
+ * lui-même (le propriétaire valide celles-là). L'identifiant ne quitte jamais le serveur.
  */
 export function OrderCards({
   rows,
   chaseActions,
+  assistantId,
   empty,
   now = new Date(),
 }: {
   rows: AssistantOrderRow[];
   chaseActions: boolean;
+  assistantId?: string;
   empty: { title: string; description: string };
   now?: Date;
 }) {
@@ -124,6 +129,23 @@ export function OrderCards({
                         hidden={{ orderId: row.id }}
                         label="Relancer par e-mail"
                         variant="ghost"
+                      />
+                    ) : null}
+                    {row.createdById !== assistantId ? (
+                      <AdminAction
+                        action={markClientPaidAction}
+                        hidden={{ orderId: row.id }}
+                        label="Le client a payé"
+                        variant="outline"
+                        confirm={{
+                          title: "Le client a vraiment payé ?",
+                          description:
+                            "Sa commande passe à « payée » et il reçoit son accès par e-mail tout de suite. Le propriétaire est prévenu et voit que c'est vous qui l'avez noté.",
+                          confirmLabel: "Oui, il a payé",
+                          reasonLabel:
+                            "Comment a-t-il payé ? (Wave, Orange Money, espèces… avec la référence)",
+                          reasonRequired: true,
+                        }}
                       />
                     ) : null}
                   </>

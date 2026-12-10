@@ -15,18 +15,27 @@ import { KIND_LABELS, STOCK_KINDS, type StockKind } from "@/lib/stock/rules";
 
 type Fiche = { id: string; name: string; phone: string };
 
-function Submit() {
+const TAKE_LABEL: Record<StockKind, string> = {
+  CODE_4: "Prendre un code",
+  LICENCE_EN_LIGNE: "Prendre une licence en ligne",
+  LICENCE_HORS_LIGNE: "Prendre une licence hors ligne",
+};
+
+function Submit({ label }: { label: string }) {
   const { pending } = useFormStatus();
   return (
     <Button type="submit" disabled={pending}>
-      {pending ? "Préparation…" : "Prendre et préparer le message"}
+      {pending ? "Un instant…" : label}
     </Button>
   );
 }
 
 /**
- * Distribution d'une licence ou d'un code : on choisit le type et le client, la valeur est prise dans
- * le stock (jamais deux fois la même) et le message WhatsApp est prêt à envoyer.
+ * Distribution d'une licence ou d'un code, le plus simple possible : on choisit le type, on clique, la
+ * valeur s'affiche en grand avec un bouton « Copier » (jamais deux fois la même valeur). Aucune
+ * coordonnée du client n'est demandée : l'assistant copie la valeur et la donne lui-même. Lier la
+ * valeur à un client (une de ses fiches, ou un nom) est FACULTATIF et replié : cela ne sert qu'à garder
+ * une trace et à écrire « Bonjour Awa » dans le message.
  */
 export function StockDrawForm({
   action,
@@ -45,48 +54,48 @@ export function StockDrawForm({
     action,
     undefined,
   );
+  const [kind, setKind] = useState<StockKind>(
+    initialKind ?? STOCK_KINDS.find((k) => available[k] > 0) ?? "CODE_4",
+  );
   const [fiche, setFiche] = useState(
     initialFiche && fiches.some((f) => f.id === initialFiche)
       ? initialFiche
-      : fiches.length > 0
-        ? ""
-        : "autre",
+      : "",
   );
   const errors = state?.errors ?? {};
-  const other = fiche === "" || fiche === "autre";
+  const other = fiche === "";
 
   return (
     <div className="flex flex-col gap-6">
       <Form action={formAction} className="flex flex-col gap-5">
-        <fieldset className="border-line flex flex-col gap-3 rounded-lg border p-4">
-          <legend className="text-ink px-1 text-sm font-medium">
-            Que voulez-vous envoyer ?
+        <fieldset className="flex flex-col gap-3">
+          <legend className="text-ink mb-2 text-sm font-medium">
+            Que voulez-vous donner à votre client ?
           </legend>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {STOCK_KINDS.map((kind) => {
-              const left = available[kind];
+            {STOCK_KINDS.map((k) => {
+              const left = available[k];
               return (
                 <label
-                  key={kind}
+                  key={k}
                   className="border-line has-[:checked]:border-brand has-[:checked]:bg-brand-50 flex cursor-pointer flex-col gap-1 rounded-lg border p-3 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50"
                 >
                   <span className="flex items-center gap-2">
                     <input
                       type="radio"
                       name="kind"
-                      value={kind}
-                      defaultChecked={
-                        initialKind ? initialKind === kind : kind === "CODE_4"
-                      }
+                      value={k}
+                      checked={kind === k}
+                      onChange={() => setKind(k)}
                       disabled={left === 0}
                       className="size-4"
                     />
                     <span className="text-ink text-sm font-semibold">
-                      {KIND_LABELS[kind].short}
+                      {KIND_LABELS[k].short}
                     </span>
                   </span>
                   <span className="text-ink-soft text-xs">
-                    {KIND_LABELS[kind].hint}
+                    {KIND_LABELS[k].hint}
                   </span>
                   <span
                     className={`text-xs font-medium ${left === 0 ? "text-danger-text" : left <= 10 ? "text-warning-text" : "text-ink-faint"}`}
@@ -102,56 +111,66 @@ export function StockDrawForm({
           <FieldError message={errors.kind?.[0]} />
         </fieldset>
 
-        <fieldset className="border-line flex flex-col gap-4 rounded-lg border p-4">
-          <legend className="text-ink px-1 text-sm font-medium">
-            Pour quel client ?
-          </legend>
-          {fiches.length > 0 ? (
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="ficheId">Un de vos clients WhatsApp</Label>
-              <Select
-                id="ficheId"
-                name="ficheId"
-                value={other ? "" : fiche}
-                onChange={(event) => setFiche(event.target.value || "autre")}
-              >
-                <option value="">Autre client…</option>
-                {fiches.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name} — {f.phone}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          ) : null}
-          {other ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <details
+          open={Boolean(initialFiche) || Boolean(errors.clientName)}
+          className="border-line rounded-lg border"
+        >
+          <summary className="text-ink cursor-pointer px-4 py-3 text-sm font-medium">
+            Pour un client précis ?{" "}
+            <span className="text-ink-faint font-normal">(facultatif)</span>
+          </summary>
+          <div className="flex flex-col gap-4 px-4 pb-4">
+            <p className="text-ink-faint text-xs">
+              Inutile pour donner la valeur : copiez-la simplement. Cela sert
+              seulement à garder une trace et à écrire le prénom du client dans
+              le message.
+            </p>
+            {fiches.length > 0 ? (
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="clientName">Nom du client</Label>
-                <Input
-                  id="clientName"
-                  name="clientName"
-                  autoComplete="off"
-                  required
-                  aria-invalid={Boolean(errors.clientName)}
-                />
-                <FieldError message={errors.clientName?.[0]} />
+                <Label htmlFor="ficheId">Un de vos clients WhatsApp</Label>
+                <Select
+                  id="ficheId"
+                  name="ficheId"
+                  value={fiche}
+                  onChange={(event) => setFiche(event.target.value)}
+                >
+                  <option value="">Autre client…</option>
+                  {fiches.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name} — {f.phone}
+                    </option>
+                  ))}
+                </Select>
               </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="clientPhone">
-                  Téléphone WhatsApp (facultatif)
-                </Label>
-                <Input
-                  id="clientPhone"
-                  name="clientPhone"
-                  inputMode="tel"
-                  placeholder="+226 70 12 34 56"
-                  autoComplete="off"
-                />
+            ) : null}
+            {other ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="clientName">Nom du client</Label>
+                  <Input
+                    id="clientName"
+                    name="clientName"
+                    autoComplete="off"
+                    aria-invalid={Boolean(errors.clientName)}
+                  />
+                  <FieldError message={errors.clientName?.[0]} />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="clientPhone">
+                    Téléphone WhatsApp (facultatif)
+                  </Label>
+                  <Input
+                    id="clientPhone"
+                    name="clientPhone"
+                    inputMode="tel"
+                    placeholder="+226 70 12 34 56"
+                    autoComplete="off"
+                  />
+                </div>
               </div>
-            </div>
-          ) : null}
-        </fieldset>
+            ) : null}
+          </div>
+        </details>
 
         {state && !state.ok ? (
           <p
@@ -162,7 +181,7 @@ export function StockDrawForm({
           </p>
         ) : null}
         <div>
-          <Submit />
+          <Submit label={TAKE_LABEL[kind]} />
         </div>
       </Form>
 
@@ -174,17 +193,16 @@ export function StockDrawForm({
           <h2 id="resultat" className="text-success-text text-sm font-semibold">
             {state.message}
           </h2>
-          <p className="text-ink-soft mt-1 text-xs">
-            Cette valeur est maintenant attribuée à {state.result.clientName} :
-            elle ne sera plus jamais proposée à quelqu&apos;un d&apos;autre.
-          </p>
-          <p className="bg-paper border-line text-ink tabular mt-3 rounded-lg border px-4 py-3 text-center font-mono text-lg font-semibold tracking-wide break-all">
+          <p className="bg-paper border-line text-ink tabular mt-3 rounded-lg border px-4 py-4 text-center font-mono text-2xl font-semibold tracking-wide break-all select-all sm:text-3xl">
             {state.result.value}
           </p>
-          <pre className="bg-paper border-line text-ink mt-3 rounded-lg border p-3 font-sans text-sm whitespace-pre-wrap">
-            {state.result.text}
-          </pre>
           <div className="mt-3 flex flex-wrap items-center gap-2">
+            <CopyButton
+              text={state.result.value}
+              label="Copier"
+              variant="primary"
+              size="md"
+            />
             {state.result.whatsappUrl ? (
               <a
                 href={state.result.whatsappUrl}
@@ -195,23 +213,28 @@ export function StockDrawForm({
                 <IconWhatsapp size={18} />
                 Envoyer sur WhatsApp
               </a>
-            ) : (
-              <p className="text-ink-soft text-xs">
-                Pas de numéro : copiez le message et envoyez-le vous-même.
-              </p>
-            )}
-            <CopyButton
-              text={state.result.text}
-              label="Copier le message"
-              size="md"
-            />
-            <CopyButton
-              text={state.result.value}
-              label="Copier seulement la valeur"
-              variant="ghost"
-              size="md"
-            />
+            ) : null}
           </div>
+          <p className="text-ink-soft mt-3 text-xs">
+            Cette valeur est à vous : elle ne sera plus jamais proposée à
+            quelqu&apos;un d&apos;autre. Si vous la perdez, elle reste dans «
+            Mes envois » ci-dessous.
+          </p>
+          <details className="mt-3">
+            <summary className="text-brand-text cursor-pointer text-sm font-medium">
+              Voir le message prêt à envoyer
+            </summary>
+            <pre className="bg-paper border-line text-ink mt-2 rounded-lg border p-3 font-sans text-sm whitespace-pre-wrap">
+              {state.result.text}
+            </pre>
+            <div className="mt-2">
+              <CopyButton
+                text={state.result.text}
+                label="Copier le message"
+                size="md"
+              />
+            </div>
+          </details>
         </section>
       ) : null}
     </div>

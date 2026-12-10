@@ -97,7 +97,9 @@ export function StockAdminView({
       cell: (item) =>
         item.status === "ENVOYE" ? (
           <span className="break-words">
-            {item.clientName}
+            {item.clientName ?? (
+              <span className="text-ink-faint">Client non précisé</span>
+            )}
             {item.clientPhone ? (
               <span className="text-ink-faint"> · {item.clientPhone}</span>
             ) : null}

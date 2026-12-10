@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { AdminHeader, ActionButton, Panel } from "@/components/admin/ui";
+import { FollowUpNotices } from "@/components/assistant/follow-up-notices";
 import { OrderCards } from "@/components/assistant/order-cards";
 import { AssistantOrderForm } from "@/app/assistant/commandes/nouvelle/assistant-order-form";
 import { IconPlus } from "@/components/icons";
@@ -10,7 +11,7 @@ import { buildAssistantAlerts, buildAssistantNav } from "@/lib/assistant/nav";
 /**
  * Fixtures de l'espace assistant : fausses données, sans connexion. Exclue de la production.
  *
- *   /dev/assistant                 commandes à relancer
+ *   /dev/assistant                 commandes à relancer (aussi ?avis=1 : paiements retirés / non vérifiés)
  *   /dev/assistant?vue=vide        rien à relancer
  *   /dev/assistant?vue=commandes   mes commandes
  *   /dev/assistant?vue=nouvelle    formulaire de création
@@ -33,6 +34,7 @@ const FOLLOW_UPS: AssistantOrderRow[] = [
     amount: 4000,
     status: "EN_ATTENTE",
     createdAt: ago(2),
+    createdById: null,
     whatsappUrl: "https://wa.me/22670123456?text=Bonjour",
     lastChase: null,
     canEmailReminder: true,
@@ -48,6 +50,7 @@ const FOLLOW_UPS: AssistantOrderRow[] = [
     amount: 19800,
     status: "ECHOUE",
     createdAt: ago(30),
+    createdById: null,
     whatsappUrl: "https://wa.me/22676000000?text=Bonjour",
     lastChase: { at: ago(5), by: "assistant@exemple.com" },
     canEmailReminder: false,
@@ -62,6 +65,7 @@ const FOLLOW_UPS: AssistantOrderRow[] = [
     amount: 5000,
     status: "EN_ATTENTE",
     createdAt: ago(75),
+    createdById: null,
     whatsappUrl: null,
     lastChase: null,
     canEmailReminder: true,
@@ -81,6 +85,7 @@ const MINE: AssistantOrderRow[] = [
     id: "a2",
     ref: "E5F6A7B8",
     status: "PAYE",
+    createdById: null,
     whatsappUrl: null,
     lastChase: null,
     canEmailReminder: false,
@@ -165,8 +170,11 @@ export default async function AssistantFixturePage({
         <>
           <AdminHeader
             title="Commandes à relancer"
-            subtitle="Paiements non terminés depuis au moins 1 heure, sur les 14 derniers jours."
+            subtitle="Paiements non terminés depuis au moins 1 heure, à partir du 10 décembre 2026."
           />
+          {params.avis ? (
+            <FollowUpNotices recovered={2} unverified={1} />
+          ) : null}
           <OrderCards
             rows={view === "vide" ? [] : FOLLOW_UPS}
             chaseActions

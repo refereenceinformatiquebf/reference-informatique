@@ -43,6 +43,7 @@ export function ClientActions({
   emailsEnabled,
   receiptHref,
   editHref,
+  edit = { allowed: true, note: null },
 }: {
   client: ClientView;
   actions: ClientActionSet;
@@ -50,6 +51,11 @@ export function ClientActions({
   /** Adresse du PDF du reçu (ouvre le document). */
   receiptHref: string;
   editHref: string;
+  /**
+   * Droit de modifier : l'assistant n'a que 24 h après l'enregistrement (voir editStatus). Passé
+   * ce délai, « Modifier » et l'archivage disparaissent et la phrase explique pourquoi.
+   */
+  edit?: { allowed: boolean; note: string | null };
 }) {
   const hidden = { clientId: client.id };
   const archived = Boolean(client.archivedAt);
@@ -119,8 +125,9 @@ export function ClientActions({
             </p>
             {!client.email ? (
               <p className="text-ink-soft mt-1 text-[0.8125rem]">
-                Ce client n&apos;a pas d&apos;adresse e-mail : ajoutez-la avec «
-                Modifier ».
+                {edit.allowed
+                  ? "Ce client n'a pas d'adresse e-mail : ajoutez-la avec « Modifier »."
+                  : "Ce client n'a pas d'adresse e-mail : demandez au propriétaire de l'ajouter."}
               </p>
             ) : !emailsEnabled ? (
               <p className="text-ink-soft mt-1 text-[0.8125rem]">
@@ -156,8 +163,9 @@ export function ClientActions({
             <p className="text-ink text-sm font-medium">Reçu de paiement</p>
             {!client.amountPaid ? (
               <p className="text-ink-soft mt-1 text-[0.8125rem]">
-                Indiquez le montant payé avec « Modifier » : un reçu en a
-                besoin.
+                {edit.allowed
+                  ? "Indiquez le montant payé avec « Modifier » : un reçu en a besoin."
+                  : "Le montant payé n'est pas indiqué : demandez au propriétaire de l'ajouter pour faire un reçu."}
               </p>
             ) : archived ? (
               <p className="text-ink-soft mt-1 text-[0.8125rem]">
@@ -204,8 +212,21 @@ export function ClientActions({
       </Panel>
 
       <Panel title="Gérer la fiche">
+        {edit.note ? (
+          <p
+            role="note"
+            className={cn(
+              "mb-3 rounded-md px-3 py-2 text-[0.8125rem]",
+              edit.allowed
+                ? "bg-brand-50 text-ink-soft"
+                : "bg-warning-bg text-warning-text",
+            )}
+          >
+            {edit.note}
+          </p>
+        ) : null}
         <div className="flex flex-wrap items-start gap-2">
-          {!archived ? (
+          {!archived && edit.allowed ? (
             <Link
               href={editHref}
               className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
@@ -213,7 +234,7 @@ export function ClientActions({
               Modifier
             </Link>
           ) : null}
-          {archived ? (
+          {!edit.allowed ? null : archived ? (
             <AdminAction
               action={actions.restore}
               hidden={hidden}

@@ -96,13 +96,29 @@ try {
         assert.equal(values.length, 5);
         assert.equal(new Set(values).size, 5);
       });
-      const noName = await drawItem(A, { kind: "CODE_4", clientName: " ", clientPhone: null }, tx);
-      assert.equal(!noName.ok && noName.code, "invalid");
+      const tooShort = await drawItem(A, { kind: "CODE_4", clientName: "A", clientPhone: null }, tx);
+      assert.equal(!tooShort.ok && tooShort.code, "invalid");
       passed += 1;
-      console.log("OK   sans nom de client : refusé, aucune valeur consommée");
+      console.log("OK   nom d'un seul caractère : refusé, aucune valeur consommée");
       assert.equal((await getStockCounts(tx)).CODE_4.available, 12 - 7);
       passed += 1;
       console.log("OK   le stock a baissé d'exactement 7 (aucun tirage perdu)");
+
+      // Le client est FACULTATIF : l'assistant prend la valeur et la donne lui-même.
+      for (const clientName of [null, "  ", ""]) {
+        const noClient = await drawItem(A, { kind: "CODE_4", clientName, clientPhone: null }, tx);
+        ok(`sans client (${JSON.stringify(clientName)}) : accepté, attribué à l'assistant, sans nom ni téléphone`, () => {
+          assert.equal(noClient.ok, true);
+          assert.equal(noClient.ok && noClient.item.status, "ENVOYE");
+          assert.equal(noClient.ok && noClient.item.sentById, A.id);
+          assert.equal(noClient.ok && noClient.item.clientName, null);
+          assert.equal(noClient.ok && noClient.item.clientPhone, null);
+        });
+        if (noClient.ok) await restockItem(ADMIN, noClient.item.id, "test : remise en stock", tx);
+      }
+      assert.equal((await getStockCounts(tx)).CODE_4.available, 12 - 7);
+      passed += 1;
+      console.log("OK   après remise en stock des essais sans client : toujours 7 de pris");
 
       // 3. Stock épuisé
       for (let i = 0; i < 3; i += 1) await drawItem(A, { kind: "LICENCE_EN_LIGNE", clientName: "Client", clientPhone: null }, tx);

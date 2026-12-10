@@ -296,6 +296,36 @@ try {
       const restored = await setArchived(assistantA, idA, false, "", tx);
       ok("rétablissement", () => assert.equal(restored.ok && restored.client.archivedAt, null));
 
+      // 8ter. Fenêtre de correction de 24 h (horloge injectée : on avance le temps sans attendre)
+      const timed = await registerClient(assistantA, parse({ phone: "+226 70424242", firstName: "Verrou" }), {}, tx);
+      if (!timed.ok) throw new Error("fiche de la fenêtre de 24 h refusée");
+      const timedId = timed.client.id;
+      const H = 3_600_000;
+      const later = (ms: number) => new Date(timed.client.createdAt.getTime() + ms);
+      const same = { phone: "+226 70424242", firstName: "Verrou" };
+      const early = await updateClient(assistantA, timedId, parse({ ...same, notes: "corrigé à 23 h 59" }), tx, later(24 * H - 60_000));
+      ok("24 h : à 23 h 59, l'assistant peut encore corriger", () => assert.equal(early.ok, true));
+      const tooLate = await updateClient(assistantA, timedId, parse({ ...same, notes: "trop tard" }), tx, later(24 * H + 60_000));
+      ok("24 h : à 24 h 01, la modification est refusée (locked) avec une explication", () => {
+        assert.equal(!tooLate.ok && tooLate.code, "locked");
+        assert.match(!tooLate.ok ? tooLate.message : "", /24 h/);
+      });
+      const lateArchive = await setArchived(assistantA, timedId, true, "trop tard", tx, later(25 * H));
+      ok("24 h : l'archivage est refusé aussi", () => assert.equal(!lateArchive.ok && lateArchive.code, "locked"));
+      const afterRefusal = await getClient(admin, timedId, tx);
+      ok("24 h : la fiche refusée n'a pas bougé (ni note, ni archivage)", () => {
+        assert.equal(afterRefusal?.client.notes, "corrigé à 23 h 59");
+        assert.equal(afterRefusal?.client.archivedAt, null);
+      });
+      const lateContact = await noteContact(assistantA, timedId, "WhatsApp", tx, later(26 * H));
+      ok("24 h : noter un contact reste possible (journal, pas une modification)", () => assert.equal(lateContact.ok, true));
+      const otherLate = await updateClient(assistantB, timedId, parse({ ...same, notes: "pirate" }), tx, later(H));
+      ok("24 h : l'assistant B ne peut jamais modifier la fiche de A, même dans la fenêtre", () => assert.equal(!otherLate.ok && otherLate.code, "not_found"));
+      const adminLate = await updateClient(admin, timedId, parse({ ...same, notes: "corrigé par le propriétaire" }), tx, later(30 * 24 * H));
+      ok("24 h : 30 jours plus tard, le propriétaire corrige toujours", () => assert.equal(adminLate.ok, true));
+      const adminArchive = await setArchived(admin, timedId, true, "contrôle du propriétaire", tx, later(30 * 24 * H));
+      ok("24 h : le propriétaire archive toujours", () => assert.equal(adminArchive.ok, true));
+
       // 8bis. Reçus
       const rc = await registerClient(assistantA, parse({ phone: "+226 70555555", firstName: "Rasmata", email: "rasmata@exemple.com" }), {}, tx);
       if (!rc.ok) throw new Error("fiche reçu refusée");

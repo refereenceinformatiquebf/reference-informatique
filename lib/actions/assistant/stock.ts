@@ -22,7 +22,7 @@ export type DrawState =
       result?: {
         kind: StockKind;
         value: string;
-        clientName: string;
+        clientName: string | null;
         text: string;
         whatsappUrl: string | null;
         ficheId: string | null;
@@ -31,9 +31,11 @@ export type DrawState =
   | undefined;
 
 /**
- * Prend la prochaine licence ou le prochain code du type choisi et l'attribue à un client (une de
- * SES fiches WhatsApp, ou un nom saisi). Commence par `requireAssistant()` ; le cloisonnement des
- * fiches et le tirage atomique sont assurés par la couche de données (lib/stock/server.ts).
+ * Prend la prochaine licence ou le prochain code du type choisi. Le client est FACULTATIF : l'assistant
+ * peut simplement afficher la valeur, la copier et la donner lui-même (une de SES fiches WhatsApp, ou
+ * un nom saisi, ne servent qu'à garder une trace et à personnaliser le message). Commence par
+ * `requireAssistant()` ; le cloisonnement des fiches et le tirage atomique sont assurés par la couche
+ * de données (lib/stock/server.ts).
  */
 export async function drawStockAction(
   _state: DrawState,
@@ -58,7 +60,7 @@ export async function drawStockAction(
   const kind = kindRaw;
 
   const ficheRaw = String(formData.get("ficheId") ?? "");
-  let clientName = String(formData.get("clientName") ?? "");
+  let clientName: string | null = null;
   let clientPhone: string | null =
     String(formData.get("clientPhone") ?? "").trim() || null;
   let ficheId: string | null = null;
@@ -75,15 +77,20 @@ export async function drawStockAction(
     clientPhone = found.client.phone;
     firstName = found.client.firstName;
   } else {
-    clientName = clientName.replace(/\s+/g, " ").trim();
-    if (clientName.length < 2) {
+    const typed = String(formData.get("clientName") ?? "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (typed.length === 1) {
       return {
         ok: false,
-        message: "Indiquez le client.",
-        errors: { clientName: ["Indiquez le nom du client."] },
+        message: "Le nom du client est trop court.",
+        errors: {
+          clientName: ["Donnez le nom en entier, ou laissez le champ vide."],
+        },
       };
     }
-    firstName = clientName.split(" ")[0] ?? null;
+    clientName = typed || null;
+    firstName = typed.split(" ")[0] || null;
   }
 
   const drawn = await drawItem(actor, {
@@ -101,7 +108,9 @@ export async function drawStockAction(
   revalidatePath("/admin/equipe");
   return {
     ok: true,
-    message: `${KIND_LABELS[kind].short} attribué à ${clientName}.`,
+    message: clientName
+      ? `${KIND_LABELS[kind].short} attribué à ${clientName}.`
+      : `${KIND_LABELS[kind].short} prêt : copiez-le et donnez-le à votre client.`,
     result: {
       kind,
       value: drawn.item.value,

@@ -31,6 +31,8 @@ export type AssistantOrderRow = {
   amount: number;
   status: "EN_ATTENTE" | "PAYE" | "ECHOUE" | "ANNULE" | "REMBOURSE";
   createdAt: Date;
+  /** Qui a créé la commande (une commande manuelle) : le propriétaire valide celles de l'assistant lui-même. */
+  createdById: string | null;
   /** Lien WhatsApp vers le client avec le message de relance complet, si on a son numéro. */
   whatsappUrl: string | null;
   lastChase: ChaseInfo;
@@ -62,6 +64,7 @@ export async function toAssistantRows<
     paymentProvider: "SASPAY" | "WHATSAPP_MANUAL";
     reminderSentAt: Date | null;
     createdAt: Date;
+    createdById: string | null;
     product: { name: string; slug: string } | null;
     service: { name: string } | null;
     profile: {
@@ -90,6 +93,7 @@ export async function toAssistantRows<
       amount: order.amount,
       status: order.status,
       createdAt: order.createdAt,
+      createdById: order.createdById,
       whatsappUrl:
         unpaid && phone
           ? whatsappLinkTo(
@@ -115,13 +119,12 @@ export async function toAssistantRows<
 }
 
 /**
- * Commandes à relancer : paiement en attente ou échoué, créées depuis au moins une heure
- * (et au plus quatorze jours), dont le client n'a pas déjà payé ce produit autrement.
+ * Les commandes candidates à la relance, telles que la base les connaît : paiement en attente ou
+ * échoué, créées depuis au moins une heure, à partir du premier jour visible de l'assistant (et au
+ * plus quatorze jours), dont le client n'a pas déjà payé ce produit autrement. NE vérifie PAS
+ * auprès de la passerelle de paiement (voir listVerifiedFollowUps).
  */
-export async function listFollowUps(
-  now: Date = new Date(),
-  db: Db = prisma,
-): Promise<AssistantOrderRow[]> {
+export async function listDueOrders(now: Date, db: Db) {
   const { newerThan, olderThan } = followUpWindow(now);
   const candidates = await db.order.findMany({
     where: {
@@ -153,12 +156,21 @@ export async function listFollowUps(
   const paid = new Set(
     paidElsewhere.map((order) => `${order.profileId}:${order.productId}`),
   );
-  const due = candidates.filter(
+  return candidates.filter(
     (order) =>
       !order.productId || !paid.has(`${order.profileId}:${order.productId}`),
   );
+}
 
-  return sortFollowUps(await toAssistantRows(due));
+/**
+ * La liste « À relancer » SANS appel à la passerelle de paiement : rapide, pour le menu, la cloche
+ * et le tableau de bord. La page de relances et le rapport par e-mail, eux, vérifient d'abord.
+ */
+export async function listFollowUps(
+  now: Date = new Date(),
+  db: Db = prisma,
+): Promise<AssistantOrderRow[]> {
+  return sortFollowUps(await toAssistantRows(await listDueOrders(now, db)));
 }
 
 /** Une seule lecture par requête (le menu et la page demandent la même liste). */

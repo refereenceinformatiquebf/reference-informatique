@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { prisma } from "../../lib/prisma/client";
 import { createManualOrder } from "../../lib/manual-order";
 import { listAssistantOrders, listFollowUps } from "../../lib/assistant/queries";
+import { listVerifiedFollowUps } from "../../lib/assistant/verified-follow-ups";
 import { CHASE_EVENT_TYPE } from "../../lib/assistant/rules";
 import { addOrderEvent } from "../../lib/orders";
 import { getAllProducts } from "../../lib/catalog/live";
@@ -144,7 +145,7 @@ try {
       const keys = Object.keys(visible!).sort();
       assert.ok(!keys.includes("email") && !keys.includes("accessToken"));
       assert.deepEqual(keys, [
-        "amount", "canEmailReminder", "clientName", "createdAt", "id",
+        "amount", "canEmailReminder", "clientName", "createdAt", "createdById", "id",
         "lastChase", "phone", "productName", "quantity", "ref", "status", "whatsappUrl",
       ]);
     });
@@ -158,6 +159,50 @@ try {
         assert.ok(age >= 3_600_000, "au moins une heure");
         assert.ok(age <= 14 * 86_400_000 + 2 * 3_600_000, "au plus quatorze jours");
       }
+    });
+
+    // 4bis. Premier jour visible + vérification du paiement (vérificateur INJECTÉ : jamais de vrai appel SasPay)
+    const mk = (suffix: string, createdAt: Date) =>
+      tx.order.create({
+        data: {
+          profileId: client.id,
+          amount: 4000,
+          channel: "BOUTIQUE",
+          paymentProvider: "SASPAY",
+          providerSessionId: `e2e_${suffix}`,
+          status: "EN_ATTENTE",
+          createdAt,
+        },
+      });
+    const paidOnline = await mk("paye", now);
+    const stillOpen = await mk("ouvert", now);
+    const gatewayDown = await mk("panne", now);
+    const beforeStart = await mk("ancien", new Date("2026-12-09T20:00:00.000Z"));
+    const asked: string[] = [];
+    const verifier = async (order: { id: string }) => {
+      asked.push(order.id);
+      if (order.id === paidOnline.id) return true;
+      if (order.id === gatewayDown.id) throw new Error("SasPay injoignable");
+      return false;
+    };
+    const verified = await listVerifiedFollowUps(inTwoHours, tx, verifier);
+    const ids = new Set(verified.rows.map((row) => row.id));
+    ok("à relancer : une commande d'AVANT le 10 décembre n'y est jamais, et n'est même pas vérifiée", () => {
+      assert.ok(!ids.has(beforeStart.id));
+      assert.ok(!asked.includes(beforeStart.id));
+    });
+    ok("à relancer : le client que SasPay dit payé est retiré de la liste et compté", () => {
+      assert.ok(!ids.has(paidOnline.id));
+      assert.equal(verified.recovered, 1);
+    });
+    ok("à relancer : paiement non confirmé → la commande reste à relancer", () => assert.ok(ids.has(stillOpen.id)));
+    ok("à relancer : SasPay injoignable → commande NON montrée (jamais relancer un client qui a peut-être payé), comptée", () => {
+      assert.ok(!ids.has(gatewayDown.id));
+      assert.equal(verified.unverified, 1);
+    });
+    ok("à relancer : une commande réglée chez nous (sans passerelle) reste, sans appel réseau", () => {
+      assert.ok(ids.has(made.orderId));
+      assert.ok(!asked.includes(made.orderId));
     });
 
     // 5. Relance notée : la commande passe après celles jamais relancées
@@ -189,7 +234,7 @@ try {
     );
 
     throw new Rollback();
-  });
+  }, { timeout: 180_000, maxWait: 30_000 });
 } catch (error) {
   if (!(error instanceof Rollback)) throw error;
 }

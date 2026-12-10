@@ -7,13 +7,10 @@ import { requireAssistant } from "@/lib/auth/dal";
 import { actorLabel, audit } from "@/lib/admin/audit";
 import { done, fail, type ActionResult } from "@/lib/admin/action";
 import { addOrderEvent } from "@/lib/orders";
+import { followUpOrder } from "@/lib/assistant/follow-up-order";
 import { remindOrder } from "@/lib/checkout/reminders";
 import { createManualOrder } from "@/lib/manual-order";
-import {
-  CHASE_EVENT_TYPE,
-  chaseIsDuplicate,
-  isFollowUpDue,
-} from "@/lib/assistant/rules";
+import { CHASE_EVENT_TYPE, chaseIsDuplicate } from "@/lib/assistant/rules";
 import { buyerSchema, MAX_KEY_QUANTITY } from "@/lib/validations/order";
 
 export type AssistantOrderState =
@@ -36,27 +33,6 @@ function refresh(orderId?: string) {
 
 const text = (formData: FormData, name: string) =>
   String(formData.get(name) ?? "");
-
-/** La commande, seulement si elle est bien « à relancer » maintenant (même règle que la liste). */
-async function followUpOrder(orderId: string) {
-  if (!/^[0-9a-f-]{36}$/i.test(orderId)) return null;
-  const order = await prisma.order.findUnique({
-    where: { id: orderId },
-    select: {
-      id: true,
-      status: true,
-      createdAt: true,
-      events: {
-        where: { type: CHASE_EVENT_TYPE },
-        orderBy: { createdAt: "desc" },
-        take: 1,
-        select: { createdAt: true },
-      },
-    },
-  });
-  if (!order || !isFollowUpDue(order, new Date())) return null;
-  return order;
-}
 
 /** « J'ai relancé » : note la relance dans l'historique de la commande (visible du propriétaire). */
 export async function markChasedAction(
