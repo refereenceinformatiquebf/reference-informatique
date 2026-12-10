@@ -89,10 +89,10 @@ bord ; bout en bout sur la vraie base ; PDF valide.
 ## Cases
 
 - [x] 9 Tableau de bord
-- [ ] 10 Base de données
+- [x] 10 Base de données (migration 20261210120000 appliquée en production le 2026-12-10)
 - [x] 11 Stock
-- [x] 12 Import du premier lot (script prêt, contrôle fait : le lot 3 est entièrement neuf ; écriture en production en attente d’accord)
-- [x] 13 Commission (taux 40 % avec historique, relevé mensuel PDF, versements ; taux d’Alex à enregistrer en production après accord)
+- [x] 12 Import du premier lot (lot 3 importé le 2026-12-10 : 50 codes, 50 licences en ligne, 50 hors ligne ; contrôle EDN : lot neuf)
+- [x] 13 Commission (taux 40 % avec historique, relevé mensuel PDF, versements ; taux de 40 % d’Alex enregistré en production le 2026-12-10)
 - [x] 14 Espace de l'assistant (Ma commission, Distribuer licences et codes, panneau sur la fiche client, alerte de stock bas)
 - [x] 15 Vue du propriétaire (Licences et codes, commission par assistant, versements, carte Équipe et tableau de bord)
-- [ ] 16 Recette et mise en ligne
+- [x] 16 Recette et mise en ligne (master déployé le 2026-12-10 ; packs 28/28, liens 50/50, accessibilité 10/10 ; taux 40 % d’Alex enregistré)
