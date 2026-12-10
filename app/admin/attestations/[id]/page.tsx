@@ -30,6 +30,8 @@ export default async function AttestationDetailPage({
 
   const valid = row.status === "VALIDE";
   const publicUrl = attestationVerificationUrl(row.code);
+  // `v` change à chaque correction : jamais l'ancien PDF resté en mémoire.
+  const pdfUrl = `/api/attestations/${row.code}/pdf?v=${row.updatedAt.getTime()}`;
 
   return (
     <>
@@ -49,12 +51,18 @@ export default async function AttestationDetailPage({
           valid ? (
             <>
               <ActionButton
-                href={`/api/attestations/${row.code}/pdf?download=1`}
+                href={`${pdfUrl}&download=1`}
                 download
                 variant="primary"
                 icon={<IconTelecharger />}
               >
                 Télécharger le PDF
+              </ActionButton>
+              <ActionButton
+                href={`/admin/attestations/${row.id}/modifier`}
+                variant="secondary"
+              >
+                Modifier
               </ActionButton>
               <ActionButton
                 href={`/verification/${row.code}`}
@@ -74,7 +82,7 @@ export default async function AttestationDetailPage({
             {valid ? (
               <iframe
                 title={`Aperçu de l'attestation ${row.code}`}
-                src={`/api/attestations/${row.code}/pdf#toolbar=0&navpanes=0`}
+                src={`${pdfUrl}#toolbar=0&navpanes=0`}
                 className="border-line aspect-[1.414/1] w-full rounded-lg border"
               />
             ) : (

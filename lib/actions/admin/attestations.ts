@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma/client";
 import { requireAdmin } from "@/lib/auth/dal";
-import { actorLabel, audit } from "@/lib/admin/audit";
+import { actorLabel, audit, diff } from "@/lib/admin/audit";
 import { done, fail, type ActionResult } from "@/lib/admin/action";
 import {
   attestationInputSchema,
@@ -20,6 +20,7 @@ import {
   markAttestationSent,
   setAttestationStatus,
   toAttestationView,
+  updateAttestation,
 } from "@/lib/attestations/server";
 import { sendAttestationEmail } from "@/lib/email/send";
 
@@ -90,13 +91,9 @@ async function deliverByEmail(row: {
   }
 }
 
-/** Délivre une attestation à une personne (client du site ou non). */
-export async function createAttestationAction(
-  _state: AttestationFormState,
-  formData: FormData,
-): Promise<AttestationFormState> {
-  const admin = await requireAdmin();
-  const parsed = attestationInputSchema.safeParse({
+/** Lit et vérifie le formulaire d'une attestation (création et correction). */
+function parseForm(formData: FormData) {
+  return attestationInputSchema.safeParse({
     fullName: text(formData, "fullName"),
     email: text(formData, "email"),
     formation: text(formData, "formation"),
@@ -106,6 +103,15 @@ export async function createAttestationAction(
     endDate: text(formData, "endDate"),
     issuedOn: text(formData, "issuedOn"),
   });
+}
+
+/** Délivre une attestation à une personne (client du site ou non). */
+export async function createAttestationAction(
+  _state: AttestationFormState,
+  formData: FormData,
+): Promise<AttestationFormState> {
+  const admin = await requireAdmin();
+  const parsed = parseForm(formData);
   if (!parsed.success) {
     return {
       ok: false,
@@ -146,6 +152,85 @@ export async function createAttestationAction(
   }
   refresh(id);
   return { ok: true, message, attestationId: id };
+}
+
+/** Corrige une attestation valide ; peut renvoyer la version corrigée par e-mail. */
+export async function updateAttestationAction(
+  _state: AttestationFormState,
+  formData: FormData,
+): Promise<AttestationFormState> {
+  const admin = await requireAdmin();
+  const row = await getAttestationById(text(formData, "attestationId"));
+  if (!row) return { ok: false, message: "Attestation introuvable." };
+  if (row.status !== "VALIDE") {
+    return {
+      ok: false,
+      message: "Rétablissez d'abord cette attestation pour la corriger.",
+    };
+  }
+  const parsed = parseForm(formData);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: "Vérifiez le formulaire.",
+      errors: parsed.error.flatten().fieldErrors,
+    };
+  }
+  const input: AttestationInput = {
+    ...parsed.data,
+    // Même adresse : l'attestation reste dans le même compte client.
+    profileId:
+      parsed.data.email === (row.email?.toLowerCase() ?? null)
+        ? row.profileId
+        : await profileIdForEmail(parsed.data.email),
+    productId:
+      (await productIdForSlug(text(formData, "productSlug"))) ?? row.productId,
+  };
+
+  const before = toAttestationView(row);
+  const changes = diff(
+    {
+      ...before,
+      email: row.email,
+      profileId: row.profileId,
+      productId: row.productId,
+    },
+    input,
+  );
+  const changed = Object.keys(changes).length > 0;
+  if (changed) {
+    await updateAttestation(row.id, input);
+    await audit(
+      admin,
+      "attestation.update",
+      "attestation",
+      row.id,
+      `Attestation ${row.code} corrigée (${input.fullName})`,
+      changes,
+    );
+  }
+
+  let message = changed
+    ? "Corrections enregistrées. Le code et le QR code ne changent pas."
+    : "Aucune modification.";
+  if (formData.get("send") === "on") {
+    if (!input.email) {
+      message += " Aucun e-mail n'a été envoyé : pas d'adresse.";
+    } else {
+      const sent = await deliverByEmail({
+        id: row.id,
+        email: input.email,
+        fullName: input.fullName,
+        formation: input.formation,
+      });
+      message += sent.ok
+        ? ` Envoyée à ${input.email}.`
+        : ` ${sent.error} Vous pouvez réessayer depuis sa fiche.`;
+    }
+  }
+  refresh(row.id);
+  revalidatePath(`/verification/${row.code}`);
+  return { ok: true, message, attestationId: row.id };
 }
 
 /**

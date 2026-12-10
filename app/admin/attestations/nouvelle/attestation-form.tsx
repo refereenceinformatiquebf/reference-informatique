@@ -2,9 +2,11 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   createAttestationAction,
+  updateAttestationAction,
   type AttestationFormState,
 } from "@/lib/actions/admin/attestations";
 import type { AttestationProductOption } from "@/lib/attestations/defaults";
@@ -17,11 +19,29 @@ import { Label } from "@/components/ui/label";
 import { FieldError } from "@/components/ui/field-error";
 import { Form } from "@/components/ui/form";
 
-function Submit() {
+/** Les valeurs actuelles d'une attestation que l'on corrige. */
+export type AttestationFormValues = {
+  id: string;
+  productSlug: string;
+  fullName: string;
+  email: string;
+  formation: string;
+  duration: string;
+  /** Un point abordé par ligne. */
+  topics: string;
+  startDate: string;
+  endDate: string;
+  issuedOn: string;
+};
+
+function Submit({ editing }: { editing: boolean }) {
   const { pending } = useFormStatus();
+  const label = editing
+    ? "Enregistrer les corrections"
+    : "Délivrer l'attestation";
   return (
     <Button type="submit" disabled={pending}>
-      {pending ? "Création…" : "Délivrer l'attestation"}
+      {pending ? "Enregistrement…" : label}
     </Button>
   );
 }
@@ -29,26 +49,31 @@ function Submit() {
 export function AttestationForm({
   products,
   today,
+  edit,
 }: {
   products: AttestationProductOption[];
   /** Date du jour (AAAA-MM-JJ), calculée côté serveur : pas d'écart d'hydratation. */
   today: string;
+  /** Présent : on corrige cette attestation au lieu d'en créer une. */
+  edit?: AttestationFormValues;
 }) {
   const router = useRouter();
+  const editing = !!edit;
   const [state, action] = useActionState<AttestationFormState, FormData>(
-    createAttestationAction,
+    editing ? updateAttestationAction : createAttestationAction,
     undefined,
   );
-  const [productSlug, setProductSlug] = useState("");
-  const [formation, setFormation] = useState("");
-  const [topics, setTopics] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
+  const [productSlug, setProductSlug] = useState(edit?.productSlug ?? "");
+  const [formation, setFormation] = useState(edit?.formation ?? "");
+  const [topics, setTopics] = useState(edit?.topics ?? "");
+  const [fullName, setFullName] = useState(edit?.fullName ?? "");
+  const [email, setEmail] = useState(edit?.email ?? "");
 
+  // Après une création, on ouvre la fiche ; après une correction, le résultat reste affiché ici.
   useEffect(() => {
-    if (state?.ok && state.attestationId)
+    if (!editing && state?.ok && state.attestationId)
       router.push(`/admin/attestations/${state.attestationId}`);
-  }, [state, router]);
+  }, [state, router, editing]);
 
   function chooseProduct(slug: string) {
     setProductSlug(slug);
@@ -67,6 +92,9 @@ export function AttestationForm({
 
   return (
     <Form action={action} className="flex flex-col gap-5">
+      {edit ? (
+        <input type="hidden" name="attestationId" value={edit.id} />
+      ) : null}
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="fullName">Nom complet du participant</Label>
@@ -135,12 +163,24 @@ export function AttestationForm({
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="startDate">Début de la formation</Label>
-          <Input id="startDate" name="startDate" type="date" required />
+          <Input
+            id="startDate"
+            name="startDate"
+            type="date"
+            defaultValue={edit?.startDate}
+            required
+          />
           <FieldError message={errors.startDate?.[0]} />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="endDate">Fin de la formation</Label>
-          <Input id="endDate" name="endDate" type="date" required />
+          <Input
+            id="endDate"
+            name="endDate"
+            type="date"
+            defaultValue={edit?.endDate}
+            required
+          />
           <FieldError message={errors.endDate?.[0]} />
         </div>
         <div className="flex flex-col gap-1.5">
@@ -149,7 +189,7 @@ export function AttestationForm({
             id="issuedOn"
             name="issuedOn"
             type="date"
-            defaultValue={today}
+            defaultValue={edit?.issuedOn ?? today}
             required
           />
           <FieldError message={errors.issuedOn?.[0]} />
@@ -163,6 +203,7 @@ export function AttestationForm({
           name="duration"
           placeholder="20 heures"
           maxLength={120}
+          defaultValue={edit?.duration}
         />
         <FieldError message={errors.duration?.[0]} />
       </div>
@@ -196,15 +237,31 @@ export function AttestationForm({
         <input
           type="checkbox"
           name="send"
-          defaultChecked
+          defaultChecked={!editing}
           className="accent-brand h-4 w-4"
         />
-        Envoyer l&apos;attestation par e-mail (si une adresse est indiquée)
+        {editing
+          ? "Envoyer la version corrigée par e-mail"
+          : "Envoyer l'attestation par e-mail (si une adresse est indiquée)"}
       </label>
 
       {state && !state.ok ? <FieldError message={state.message} /> : null}
+      {edit && state?.ok ? (
+        <p
+          role="status"
+          className="bg-success-bg text-success-text rounded-md px-3 py-2.5 text-sm"
+        >
+          {state.message}{" "}
+          <Link
+            href={`/admin/attestations/${edit.id}`}
+            className="font-semibold underline underline-offset-4"
+          >
+            Voir l&apos;attestation
+          </Link>
+        </p>
+      ) : null}
       <div>
-        <Submit />
+        <Submit editing={editing} />
       </div>
     </Form>
   );

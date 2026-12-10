@@ -86,6 +86,32 @@ export async function createAttestation(
   throw new Error("Impossible de générer un code d'attestation unique.");
 }
 
+/**
+ * Corrige une attestation (faute dans un nom, une date…). Le code ne change JAMAIS : le lien et le QR
+ * code déjà remis restent valables et montrent la version corrigée.
+ */
+export async function updateAttestation(
+  id: string,
+  input: AttestationInput,
+  db: Db = prisma,
+) {
+  return db.attestation.update({
+    where: { id },
+    data: {
+      profileId: input.profileId,
+      productId: input.productId,
+      fullName: input.fullName,
+      email: input.email,
+      formation: input.formation,
+      duration: input.duration,
+      topics: input.topics,
+      startDate: fromIsoDay(input.startDate),
+      endDate: fromIsoDay(input.endDate),
+      issuedOn: fromIsoDay(input.issuedOn),
+    },
+  });
+}
+
 /** Page publique et PDF : lecture par code, sans donnée de contact. */
 export async function getPublicAttestation(
   code: string,

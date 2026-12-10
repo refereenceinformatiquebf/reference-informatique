@@ -118,13 +118,32 @@ function actionBodies(file: string): { name: string; body: string }[] {
 describe("actions réservées à l'administrateur", () => {
   const actions = actionBodies("lib/actions/admin/attestations.ts");
 
-  it("expose bien les quatre actions", () => {
+  it("expose bien les cinq actions", () => {
     assert.deepEqual(actions.map((action) => action.name).sort(), [
       "createAttestationAction",
       "createAttestationBatchAction",
       "sendAttestationEmailAction",
       "setAttestationStatusAction",
+      "updateAttestationAction",
     ]);
+  });
+
+  it("corriger : seulement une attestation valide, journalisé, sans jamais changer le code", () => {
+    const body = actions.find(
+      (a) => a.name === "updateAttestationAction",
+    )!.body;
+    assert.match(body, /row\.status !== "VALIDE"/);
+    assert.match(body, /"attestation\.update"/);
+    const server = readFileSync(
+      path.join(__dirname, "..", "lib/attestations/server.ts"),
+      "utf8",
+    );
+    const update = server.slice(
+      server.indexOf("export async function updateAttestation"),
+      server.indexOf("export async function getPublicAttestation"),
+    );
+    assert.match(update, /fullName: input\.fullName/);
+    assert.doesNotMatch(update, /code:|status:|createdBy/);
   });
 
   it("vérifient le rôle avant toute lecture ou écriture", () => {

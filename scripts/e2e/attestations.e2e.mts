@@ -18,6 +18,7 @@ import {
   markAttestationSent,
   setAttestationStatus,
   toAttestationView,
+  updateAttestation,
 } from "../../lib/attestations/server";
 
 class Rollback extends Error {}
@@ -150,6 +151,38 @@ try {
     // 8. Deux codes différents
     ok("deux attestations, deux codes", () =>
       assert.notEqual(created.code, second.code),
+    );
+
+    // 9. Correction d'une erreur : même code, nouvelles informations partout
+    await updateAttestation(
+      created.id,
+      {
+        ...input,
+        profileId: profile.id,
+        fullName: "Awa Ouédraogo Corrigée",
+        endDate: "2026-10-01",
+        duration: null,
+        topics: ["Formules"],
+      },
+      tx,
+    );
+    const fixed = await getPublicAttestation(created.code, tx);
+    const fixedRow = await getAttestationById(created.id, tx);
+    ok("correction : le lien déjà remis montre la version corrigée", () => {
+      assert.equal(fixed?.fullName, "Awa Ouédraogo Corrigée");
+      assert.equal(fixed?.endDate, "2026-10-01");
+      assert.equal(fixed?.duration, null);
+      assert.deepEqual(fixed?.topics, ["Formules"]);
+    });
+    ok("correction : code, auteur et validité inchangés", () => {
+      assert.equal(fixedRow?.code, created.code);
+      assert.equal(fixedRow?.createdBy, "E2E");
+      assert.equal(fixedRow?.status, "VALIDE");
+      assert.ok(fixedRow?.sentAt);
+    });
+    const fixedPdf = await generateAttestationPdf(fixed!);
+    ok("correction : le PDF se régénère", () =>
+      assert.equal(fixedPdf.subarray(0, 5).toString("latin1"), "%PDF-"),
     );
 
     throw new Rollback();

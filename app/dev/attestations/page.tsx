@@ -14,6 +14,7 @@ import { attestationOptions } from "@/lib/attestations/defaults";
  *   /dev/attestations                liste
  *   /dev/attestations?vue=vide       liste vide
  *   /dev/attestations?vue=nouvelle   formulaire de création
+ *   /dev/attestations?vue=modifier   correction d'une attestation existante
  *   /dev/attestations?vue=lot        création en lot
  */
 async function noopSignOut() {
@@ -134,6 +135,32 @@ export default async function AttestationsFixturePage({
           />
           <Panel className="max-w-3xl">
             <AttestationForm products={PRODUCTS} today="2026-12-09" />
+          </Panel>
+        </>
+      ) : view === "modifier" ? (
+        <>
+          <AdminHeader
+            back={{ href: "/dev/attestations", label: ROWS[0].fullName }}
+            title="Modifier l'attestation"
+            subtitle="Fixture — fausses données"
+          />
+          <Panel className="max-w-3xl">
+            <AttestationForm
+              products={PRODUCTS}
+              today="2026-12-09"
+              edit={{
+                id: ROWS[0].id,
+                productSlug: "excel",
+                fullName: ROWS[0].fullName,
+                email: ROWS[0].email ?? "",
+                formation: ROWS[0].formation,
+                duration: "20 heures",
+                topics: "Formules et fonctions\nGraphiques",
+                startDate: ROWS[0].startDate,
+                endDate: ROWS[0].endDate,
+                issuedOn: ROWS[0].issuedOn,
+              }}
+            />
           </Panel>
         </>
       ) : view === "lot" ? (
