@@ -83,6 +83,7 @@ describe("pages de l'assistant", () => {
       "app/assistant/relances/page.tsx",
       "app/assistant/commandes/page.tsx",
       "app/assistant/commandes/nouvelle/page.tsx",
+      "app/assistant/disponibilite/page.tsx",
     ]) {
       assert.match(read(file), /requireAssistantView\(\)/, file);
     }
@@ -102,9 +103,9 @@ describe("pages de l'assistant", () => {
     }
   });
 
-  it("le menu n'a que huit entrées, toutes sous /assistant", () => {
+  it("le menu n'a que neuf entrées, toutes sous /assistant", () => {
     const items = buildAssistantNav(4).flatMap((group) => group.items);
-    assert.equal(items.length, 8);
+    assert.equal(items.length, 9);
     assert.ok(items.every((item) => item.href.startsWith("/assistant")));
     const alerts = buildAssistantAlerts(4);
     assert.equal(alerts.length, 1);

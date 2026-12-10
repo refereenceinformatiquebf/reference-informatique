@@ -8,6 +8,8 @@ import {
 } from "@/lib/whatsapp-clients/rules";
 import { toView } from "@/lib/whatsapp-clients/server";
 import { loadCommission } from "@/lib/assistant/commission-server";
+import { listAbsencesSafe } from "@/lib/availability/server";
+import type { Absence } from "@/lib/availability/rules";
 import {
   lastActivity,
   summarizeDates,
@@ -25,6 +27,7 @@ type Db = Pick<
   | "commissionRate"
   | "commissionPayout"
   | "adminAuditLog"
+  | "assistantAbsence"
 >;
 
 /** Commission d'un assistant, vue par le propriétaire dans l'écran Équipe : de quoi savoir ce qu'il reste à verser. */
@@ -59,6 +62,8 @@ export type AssistantOverview = {
   clients: { summary: ClientSummary; recent: ClientView[] };
   /** null si la commission est indisponible (tables pas encore créées). */
   commission: TeamCommission | null;
+  /** Les absences déclarées par cet assistant. */
+  absences?: Absence[];
 };
 
 /** Commission d'un assistant. Lecture TOLÉRANTE : l'écran Équipe ne doit jamais dépendre d'elle. */
@@ -153,6 +158,7 @@ export async function getTeamOverview(
   const commissions = await Promise.all(
     assistants.map((assistant) => loadTeamCommission(db, assistant.id, now)),
   );
+  const absences = await listAbsencesSafe(ids, db);
 
   return assistants.map((assistant, index) => {
     const mine = orders.filter((order) => order.createdById === assistant.id);
@@ -182,6 +188,7 @@ export async function getTeamOverview(
         recent: myClients.slice(0, 5),
       },
       commission: commissions[index] ?? null,
+      absences: absences.filter((a) => a.assistantId === assistant.id),
       recent: mine.slice(0, 15).map((order) => ({
         id: order.id,
         ref: order.id.slice(0, 8).toUpperCase(),

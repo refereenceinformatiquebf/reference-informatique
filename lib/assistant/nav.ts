@@ -1,7 +1,7 @@
 import type { AdminAlert, AdminNavGroup } from "@/lib/admin/nav";
 import { KIND_LABELS, type StockKind } from "@/lib/stock/rules";
 
-/** Menu de l'assistant : huit entrées en quatre blocs, rien d'autre (aucun lien vers l'administration). */
+/** Menu de l'assistant : neuf entrées en quatre blocs, rien d'autre (aucun lien vers l'administration). */
 export function buildAssistantNav(
   followUps: number,
   lowStock: number = 0,
@@ -20,6 +20,11 @@ export function buildAssistantNav(
           href: "/assistant/commission",
           label: "Ma commission",
           icon: "commission",
+        },
+        {
+          href: "/assistant/disponibilite",
+          label: "Disponibilité",
+          icon: "disponibilite",
         },
       ],
     },

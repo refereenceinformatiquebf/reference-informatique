@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { AdminHeader } from "@/components/admin/ui";
 import { requireAssistantView } from "@/lib/auth/dal";
+import { dayOf } from "@/lib/availability/rules";
+import { listAbsencesSafe } from "@/lib/availability/server";
+import { AwayBanner } from "@/components/assistant/away-banner";
 import { FollowUpNotices } from "@/components/assistant/follow-up-notices";
 import { OrderCards } from "@/components/assistant/order-cards";
 import { getVerifiedFollowUps } from "@/lib/assistant/verified-follow-ups";
@@ -20,9 +23,11 @@ export default async function AssistantFollowUpsPage() {
   // un client qui a payé n'est jamais relancé.
   const { rows, recovered, unverified } = await getVerifiedFollowUps();
   const fresh = rows.filter((row) => !row.lastChase).length;
+  const absences = await listAbsencesSafe([assistant.id]);
 
   return (
     <>
+      <AwayBanner absences={absences} today={dayOf(new Date())} />
       <AdminHeader
         title="Commandes à relancer"
         subtitle={`Paiements non terminés depuis au moins ${FOLLOW_UP_MIN_AGE_HOURS} heure, à partir du ${formatDate(FOLLOW_UP_VISIBLE_FROM)}.${

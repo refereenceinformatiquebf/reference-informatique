@@ -12,6 +12,12 @@ import { IconGroupe } from "@/components/icons";
 import { requireAdmin } from "@/lib/auth/dal";
 import { getTeamOverview } from "@/lib/team/queries";
 import { removeAssistantAction } from "@/lib/actions/admin/team";
+import {
+  pauseAssistantAction,
+  resumeAssistantAction,
+} from "@/lib/actions/admin/availability";
+import { PauseControl } from "@/components/admin/pause-control";
+import { absentUntil, dayOf } from "@/lib/availability/rules";
 import { AddAssistantForm } from "./add-assistant-form";
 
 export const metadata: Metadata = { title: "Équipe" };
@@ -20,6 +26,7 @@ export const dynamic = "force-dynamic";
 export default async function AdminTeamPage() {
   await requireAdmin();
   const assistants = await getTeamOverview();
+  const today = dayOf(new Date());
 
   return (
     <>
@@ -42,6 +49,15 @@ export default async function AdminTeamPage() {
             <AssistantCard
               key={assistant.id}
               assistant={assistant}
+              availabilityControls={
+                <PauseControl
+                  assistant={assistant}
+                  away={!!absentUntil(assistant.absences ?? [], today)}
+                  today={today}
+                  pauseAction={pauseAssistantAction}
+                  resumeAction={resumeAssistantAction}
+                />
+              }
               actions={
                 <>
                   <ViewAsButton

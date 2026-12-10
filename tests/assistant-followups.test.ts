@@ -300,17 +300,15 @@ describe("« Le client a payé » (lecture du code)", () => {
 
 describe("rapport e-mail des relances (lecture du code)", () => {
   const digest = read("lib/checkout/call-digest.ts");
+  const live = read("lib/availability/live.ts");
 
   it("les assistants le reçoivent ; sans assistant, il continue d'aller au propriétaire", () => {
-    assert.match(digest, /role: "ASSISTANT", email: \{ not: null \}/);
+    assert.match(live, /role: "ASSISTANT", email: \{ not: null \}/);
     assert.match(
       digest,
       /assistants\.length === 0\) return sendAdminReport\(\)/,
     );
-    assert.match(
-      digest,
-      /sendAssistantReport\(reportRecipients\(assistants, extra\?\.value\)\)/,
-    );
+    assert.match(digest, /runFollowUpReport\(livePorts, assistants\)/);
   });
 
   it("une deuxième adresse s'ajoute à celle du compte, sans doublon ; une adresse mal écrite est ignorée", () => {
@@ -339,21 +337,12 @@ describe("rapport e-mail des relances (lecture du code)", () => {
     }
   });
 
-  it("la version assistant ne contient jamais d'e-mail de client et mène à son espace, pas à l'administration", () => {
-    const start = digest.indexOf("async function sendAssistantReport");
-    const body = digest.slice(
-      start,
-      digest.indexOf("async function sendAdminReport"),
-    );
-    assert.match(body, /clientEmail: null/);
-    assert.match(body, /\/assistant\/relances/);
-    assert.doesNotMatch(body, /\/admin|getClientEmail/);
-  });
-
+  // Ce que l'assistant reçoit vraiment (ni e-mail de client, ni lien d'administration) est vérifié en
+  // rejouant le circuit complet : voir tests/availability.test.ts.
   it("la liste est vérifiée auprès de SasPay, et une commande n'est signalée qu'une seule fois", () => {
-    assert.match(digest, /listVerifiedFollowUps\(\)/);
-    assert.match(digest, /adminDigestSentAt: \{ not: null \}/);
-    assert.match(digest, /data: \{ adminDigestSentAt: new Date\(\) \}/);
+    assert.match(live, /listVerifiedFollowUps\(\)/);
+    assert.match(live, /adminDigestSentAt: \{ not: null \}/);
+    assert.match(live, /data: \{ adminDigestSentAt: new Date\(\) \}/);
   });
 
   it("l'e-mail d'un assistant est envoyé en mode « assistant » (texte et lien dédiés)", () => {

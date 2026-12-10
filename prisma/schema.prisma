@@ -58,6 +58,8 @@ model Profile {
   stockSent         StockItem[]        @relation("StockSentBy")
   commissionRates   CommissionRate[]
   commissionPayouts CommissionPayout[]
+  // Périodes où cet assistant s'est déclaré indisponible.
+  absences          AssistantAbsence[]
 
   @@map("profiles")
 }
@@ -777,4 +779,28 @@ model CommissionPayout {
 
   @@index([assistantId, paidOn])
   @@map("assistant_commission_payouts")
+}
+
+/// Période pendant laquelle un assistant est indisponible : le rapport des commandes à relancer part alors
+/// vers le propriétaire. Jamais supprimée : on l'annule (ou on l'écourte). Voir lib/availability/.
+model AssistantAbsence {
+  id              String    @id @default(uuid()) @db.Uuid
+  assistantId     String    @map("assistant_id") @db.Uuid
+  assistant       Profile   @relation(fields: [assistantId], references: [id], onDelete: Cascade)
+  /// Premier et dernier jour d'absence, tous deux inclus.
+  startDate       DateTime  @map("start_date") @db.Date
+  endDate         DateTime  @map("end_date") @db.Date
+  reason          String?
+  /// Pause décidée par le propriétaire (lui seul peut y mettre fin). Sans date de fin : 9999-12-31.
+  byOwner         Boolean   @default(false) @map("by_owner")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  /// Annulée avant son début, ou écourtée (« Je suis de retour »).
+  cancelledAt     DateTime? @map("cancelled_at")
+  /// Le propriétaire a été prévenu que l'absence a commencé, puis qu'elle est finie.
+  startNotifiedAt DateTime? @map("start_notified_at")
+  endNotifiedAt   DateTime? @map("end_notified_at")
+
+  @@index([assistantId, startDate])
+  @@index([endDate])
+  @@map("assistant_absences")
 }

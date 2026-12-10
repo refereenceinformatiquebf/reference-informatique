@@ -31,7 +31,9 @@ import {
   IconWhatsapp,
 } from "@/components/icons";
 import { validateOrderManuallyAction } from "@/lib/actions/admin/orders";
+import { AbsenceBanner } from "@/components/admin/availability-summary";
 import { barWidths, sharesOf, trendOf } from "@/lib/admin/dashboard-math";
+import { dayOf, type Absence } from "@/lib/availability/rules";
 import { formatPrice, formatShortDateTime, timeAgo } from "@/lib/format";
 
 export type DashboardViewData = {
@@ -76,6 +78,7 @@ export type DashboardViewData = {
   team?: {
     id: string;
     name: string;
+    absences?: Absence[];
     today: number;
     last7Days: number;
     last30Days: number;
@@ -284,6 +287,8 @@ export function DashboardView({ data }: { data: DashboardViewData }) {
       />
 
       <div className="space-y-6">
+        <AbsenceBanner team={data.team ?? []} today={dayOf(new Date())} />
+
         {todoTiles.length === 0 ? (
           <div className="border-line bg-paper shadow-card flex items-center gap-4 rounded-2xl border p-4 sm:p-5">
             <span

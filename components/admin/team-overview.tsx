@@ -1,3 +1,5 @@
+import { AbsenceSection } from "@/components/admin/availability-summary";
+import { dayOf } from "@/lib/availability/rules";
 import {
   Money,
   Panel,
@@ -68,10 +70,13 @@ const orderColumns: Column<TeamOrderRow>[] = [
 export function AssistantCard({
   assistant,
   actions,
+  availabilityControls,
   now = new Date(),
 }: {
   assistant: AssistantOverview;
   actions?: React.ReactNode;
+  /** « Mettre en pause » / « Réactiver », à côté de l'état de disponibilité. */
+  availabilityControls?: React.ReactNode;
   now?: Date;
 }) {
   const { orders, chases, clients, commission } = assistant;
@@ -89,6 +94,12 @@ export function AssistantCard({
       }
       actions={actions}
     >
+      <AbsenceSection
+        absences={assistant.absences ?? []}
+        today={dayOf(now)}
+        controls={availabilityControls}
+      />
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tile
           label="Commandes créées"

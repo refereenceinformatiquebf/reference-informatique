@@ -45,6 +45,10 @@ import {
   PendingOrdersDigestEmail,
   type PendingOrderDigestRow,
 } from "./templates/pending-orders-digest";
+import { AssistantAbsenceEmail } from "./templates/assistant-absence";
+import { noticeCopy } from "@/lib/availability/notice-copy";
+import type { OwnerNotice } from "@/lib/availability/report-flow";
+import { untilLabel } from "@/lib/availability/rules";
 
 // Adresse d'expédition, la même pour Resend et pour Brevo (repli) ; le nom de la
 // variable date de l'époque Brevo seul.
@@ -421,6 +425,40 @@ export async function sendAssistantFollowUpDigest(
       template: "pending-orders-digest",
     });
   }
+}
+
+/** Le rapport reçu par le propriétaire quand tous les assistants sont absents. */
+export async function sendCoverFollowUpDigest(
+  rows: PendingOrderDigestRow[],
+  absent: { name: string; until: string }[],
+) {
+  const note = `${absent
+    .map((a) => `${a.name} est indisponible ${untilLabel(a.until)}.`)
+    .join(
+      " ",
+    )} C'est vous qui recevez les commandes à relancer pendant ce temps.`;
+  await sendEmail({
+    to: adminRecipients(),
+    subject: `${rows.length} commande${rows.length > 1 ? "s" : ""} à relancer — ${absent.map((a) => a.name).join(", ")} indisponible`,
+    react: PendingOrdersDigestEmail({ rows, note }),
+    template: "pending-orders-digest",
+  });
+}
+
+/** Avis d'absence d'un assistant (déclarée, commencée, annulée, retour), au propriétaire. */
+export async function sendAbsenceNotice(notice: OwnerNotice) {
+  const copy = noticeCopy(notice);
+  await sendEmail({
+    to: adminRecipients(),
+    subject: copy.subject,
+    react: AssistantAbsenceEmail({
+      heading: copy.subject,
+      paragraphs: copy.paragraphs,
+      waiting: copy.showWaiting ? notice.waiting : [],
+      adminUrl: `${SITE.url}/admin/equipe`,
+    }),
+    template: "assistant-absence",
+  });
 }
 
 export async function sendDeliveryUpdate(params: {

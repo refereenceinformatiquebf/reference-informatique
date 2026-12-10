@@ -34,6 +34,7 @@ export async function getDashboardView(): Promise<DashboardViewData> {
     team: (await getTeamOverview().catch(() => [])).map((member) => ({
       id: member.id,
       name: member.name,
+      absences: member.absences,
       today: member.orders.today,
       last7Days: member.orders.last7Days,
       last30Days: member.orders.last30Days,

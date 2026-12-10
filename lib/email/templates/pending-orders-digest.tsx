@@ -46,9 +46,12 @@ const whatsappButton = {
 export function PendingOrdersDigestEmail({
   rows,
   audience = "admin",
+  note,
 }: {
   rows: PendingOrderDigestRow[];
   audience?: "admin" | "assistant";
+  /** Encadré en tête : pourquoi ce destinataire reçoit ce rapport (assistant absent). */
+  note?: string;
 }) {
   if (rows.length === 0) {
     return (
@@ -69,6 +72,19 @@ export function PendingOrdersDigestEmail({
       preview={`${rows.length} commande${rows.length > 1 ? "s" : ""} en attente à relancer`}
       heading={`${rows.length} commande${rows.length > 1 ? "s" : ""} en attente à relancer`}
     >
+      {note ? (
+        <Text
+          style={{
+            ...emailTextStyle,
+            backgroundColor: "#fef3c7",
+            color: "#78350f",
+            borderRadius: 10,
+            padding: "12px 14px",
+          }}
+        >
+          {note}
+        </Text>
+      ) : null}
       <Text style={emailTextStyle}>
         {audience === "assistant"
           ? "Le paiement de chacune de ces commandes a été vérifié : ces clients n'ont pas payé. "

@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import { AwayBanner } from "@/components/assistant/away-banner";
 import { AssistantDashboardView } from "@/components/assistant/dashboard-view";
 import { requireAssistantView } from "@/lib/auth/dal";
+import { dayOf } from "@/lib/availability/rules";
+import { listAbsencesSafe } from "@/lib/availability/server";
 import { parsePeriod } from "@/lib/assistant/dashboard";
 import { loadAssistantDashboard } from "@/lib/assistant/dashboard-queries";
 
@@ -21,27 +24,33 @@ export default async function AssistantDashboardPage({
   const assistant = await requireAssistantView();
   const period = parsePeriod((await searchParams).periode);
   const now = new Date();
-  const data = await loadAssistantDashboard(assistant, period.days, now);
+  const [data, absences] = await Promise.all([
+    loadAssistantDashboard(assistant, period.days, now),
+    listAbsencesSafe([assistant.id]),
+  ]);
   const firstName = assistant.name.split(" ")[0] || assistant.name;
 
   return (
-    <AssistantDashboardView
-      data={data}
-      period={period}
-      basePath="/assistant"
-      mode="assistant"
-      title={`Bonjour ${firstName}`}
-      subtitle="Votre tableau de bord"
-      links={{
-        followUps: "/assistant/relances",
-        newClient: "/assistant/clients/nouveau",
-        newOrder: "/assistant/commandes/nouvelle",
-        clientBase: "/assistant/clients",
-        clientList: "/assistant/clients",
-        orderList: "/assistant/commandes",
-        commission: "/assistant/commission",
-      }}
-      now={now}
-    />
+    <>
+      <AwayBanner absences={absences} today={dayOf(now)} />
+      <AssistantDashboardView
+        data={data}
+        period={period}
+        basePath="/assistant"
+        mode="assistant"
+        title={`Bonjour ${firstName}`}
+        subtitle="Votre tableau de bord"
+        links={{
+          followUps: "/assistant/relances",
+          newClient: "/assistant/clients/nouveau",
+          newOrder: "/assistant/commandes/nouvelle",
+          clientBase: "/assistant/clients",
+          clientList: "/assistant/clients",
+          orderList: "/assistant/commandes",
+          commission: "/assistant/commission",
+        }}
+        now={now}
+      />
+    </>
   );
 }

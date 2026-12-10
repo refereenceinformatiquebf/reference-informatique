@@ -18,6 +18,10 @@ const STEPS = [
     table: "assistant_stock_items",
     migration: "20261210120000_stock_et_commission",
   },
+  {
+    table: "assistant_absences",
+    migration: "20261210180000_disponibilite_assistant",
+  },
 ] as const;
 
 function statementsOf(migration: string): string[] {

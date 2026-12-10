@@ -2,6 +2,7 @@ import type { AdminIconKey } from "@/lib/admin/nav";
 import {
   IconAlerte,
   IconBouclier,
+  IconCalendrier,
   IconCertificat,
   IconCle,
   IconCommande,
@@ -51,6 +52,7 @@ const ICONS: Record<AdminIconKey, (props: IconProps) => React.ReactElement> = {
   nouvelle: IconPlus,
   clientsWhatsapp: IconGroupe,
   commission: IconPortefeuille,
+  disponibilite: IconCalendrier,
 };
 
 export function AdminIcon({

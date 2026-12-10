@@ -29,7 +29,8 @@ export type AdminIconKey =
   | "relances"
   | "nouvelle"
   | "clientsWhatsapp"
-  | "commission";
+  | "commission"
+  | "disponibilite";
 
 export type AdminNavItem = {
   href: string;

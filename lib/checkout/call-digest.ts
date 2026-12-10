@@ -1,15 +1,9 @@
 import "server-only";
 import { prisma } from "@/lib/prisma/client";
 import { syncSaspayOrder } from "@/lib/payments/saspay-sync";
-import {
-  sendAssistantFollowUpDigest,
-  sendPendingOrdersDigest,
-} from "@/lib/email/send";
-import { listVerifiedFollowUps } from "@/lib/assistant/verified-follow-ups";
-import {
-  EXTRA_REPORT_EMAILS_KEY,
-  reportRecipients,
-} from "@/lib/assistant/report-recipients";
+import { sendPendingOrdersDigest } from "@/lib/email/send";
+import { listReportAssistants, livePorts } from "@/lib/availability/live";
+import { runFollowUpReport } from "@/lib/availability/report-flow";
 import { getClientEmail } from "@/lib/orders";
 import { displayPhone } from "@/lib/phone";
 import { getAllProducts } from "@/lib/catalog/live";
@@ -22,78 +16,15 @@ const MAX_ROWS = 100;
 
 /**
  * Rapport des commandes à relancer (9h/13h/19h, voir vercel.json). Ce sont les ASSISTANTS qui
- * relancent : s'il en existe au moins un avec une adresse e-mail, c'est lui qui reçoit le rapport
- * (liste vérifiée auprès de SasPay, jamais d'e-mail client) et le propriétaire ne le reçoit plus.
- * Sans assistant, le rapport complet continue d'aller au propriétaire : il ne disparaît jamais.
+ * relancent : s'il en existe au moins un avec une adresse e-mail, il reçoit le rapport (liste
+ * vérifiée auprès de SasPay, jamais d'e-mail client) — sauf s'il s'est déclaré indisponible, auquel
+ * cas le propriétaire le reçoit jusqu'à son retour (voir lib/availability/report-flow.ts).
+ * Sans assistant, le rapport complet va au propriétaire : il ne disparaît jamais.
  */
 export async function sendPendingOrdersReport() {
-  const assistants = (
-    await prisma.profile.findMany({
-      where: { role: "ASSISTANT", email: { not: null } },
-      select: { email: true, name: true },
-    })
-  ).flatMap((profile) =>
-    profile.email ? [{ email: profile.email, name: profile.name }] : [],
-  );
+  const assistants = await listReportAssistants();
   if (assistants.length === 0) return sendAdminReport();
-  // Adresses supplémentaires de l'assistant (une deuxième boîte), en plus de celle de son compte.
-  const extra = await prisma.siteSetting.findUnique({
-    where: { key: EXTRA_REPORT_EMAILS_KEY },
-  });
-  return sendAssistantReport(reportRecipients(assistants, extra?.value));
-}
-
-/**
- * Rapport pour les assistants : les commandes à relancer d'après LEURS règles (à partir de leur
- * premier jour visible, au moins une heure, jamais un client qui a payé), après vérification du
- * paiement auprès de SasPay. Une commande n'est signalée qu'une fois (même drapeau que le rapport du
- * propriétaire) ; pas de message « rien à signaler » ; une commande déjà relancée depuis l'espace
- * n'est pas re-signalée.
- */
-async function sendAssistantReport(
-  recipients: { email: string; name?: string }[],
-) {
-  const { rows, recovered, unverified } = await listVerifiedFollowUps();
-  const alreadyReported =
-    rows.length > 0
-      ? await prisma.order.findMany({
-          where: {
-            id: { in: rows.map((row) => row.id) },
-            adminDigestSentAt: { not: null },
-          },
-          select: { id: true },
-        })
-      : [];
-  const seen = new Set(alreadyReported.map((order) => order.id));
-  const fresh = rows.filter((row) => !seen.has(row.id) && !row.lastChase);
-  if (fresh.length === 0) {
-    return { audience: "assistant", reported: 0, recovered, unverified };
-  }
-
-  const digestRows: PendingOrderDigestRow[] = fresh.map((row) => ({
-    reference: row.ref,
-    clientName: row.clientName,
-    clientPhone: row.phone,
-    clientCountry: null,
-    clientEmail: null,
-    productName: row.productName,
-    amount: row.amount,
-    status: row.status === "ECHOUE" ? "ECHOUE" : "EN_ATTENTE",
-    createdAgo: timeAgo(row.createdAt),
-    whatsappUrl: row.whatsappUrl,
-    adminUrl: `${SITE.url}/assistant/relances`,
-  }));
-  await sendAssistantFollowUpDigest(recipients, digestRows);
-  await prisma.order.updateMany({
-    where: { id: { in: fresh.map((row) => row.id) } },
-    data: { adminDigestSentAt: new Date() },
-  });
-  return {
-    audience: "assistant",
-    reported: fresh.length,
-    recovered,
-    unverified,
-  };
+  return runFollowUpReport(livePorts, assistants);
 }
 
 /**

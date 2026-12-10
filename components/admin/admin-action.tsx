@@ -4,6 +4,7 @@ import { useActionState, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import type { ActionResult } from "@/lib/admin/action";
@@ -20,6 +21,9 @@ type Confirm = {
   reasonRequired?: boolean;
   /** Case à cocher « prévenir le client » (envoie `notify=on`). */
   notifyLabel?: string;
+  /** Date facultative, au plus tôt `dateMin` (envoie `until`). */
+  dateLabel?: string;
+  dateMin?: string;
 };
 
 type Props = {
@@ -143,6 +147,17 @@ export function AdminAction({
             </Dialog.Description>
             <Form action={formAction} className="mt-5 flex flex-col gap-4">
               {hiddenInputs}
+              {confirm.dateLabel ? (
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="admin-action-date">{confirm.dateLabel}</Label>
+                  <Input
+                    id="admin-action-date"
+                    type="date"
+                    name="until"
+                    min={confirm.dateMin}
+                  />
+                </div>
+              ) : null}
               {confirm.reasonLabel ? (
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="admin-action-reason">

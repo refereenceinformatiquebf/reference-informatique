@@ -61,6 +61,7 @@ try {
       whatsappClient: missing("whatsapp_clients"),
       commissionRate: missing("assistant_commission_rates"),
       commissionPayout: missing("assistant_commission_payouts"),
+      assistantAbsence: missing("assistant_absences"),
     });
     const tolerant = await getTeamOverview(new Date(), noTable);
     ok("équipe : table des clients absente → l'écran fonctionne, compteurs à zéro", () => {
