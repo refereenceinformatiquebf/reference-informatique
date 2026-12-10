@@ -18,6 +18,7 @@ import {
   monthLabel,
   percentLabel,
   rowForMonth,
+  selfValidatedTotals,
   type MonthRow,
   type StatementLine,
 } from "@/lib/assistant/commission";
@@ -66,6 +67,9 @@ export function CommissionView({
   const row = rowForMonth(statement, month);
   const previous = rowForMonth(statement, previousMonth(month));
   const monthLines = linesOfMonth(lines, month);
+  // Ventes dont le paiement a été noté à la main par l'assistant : à comparer avec le Mobile Money.
+  const validated = selfValidatedTotals(monthLines);
+  const who = mode === "owner" ? title.trim().split(/\s+/)[0] : "vous";
   const trend = trendOf(
     row.commission,
     previous.commission,
@@ -138,7 +142,28 @@ export function CommissionView({
     },
     {
       header: "Désignation",
-      cell: (l) => <span className="break-words">{l.label}</span>,
+      cell: (l) => (
+        <span className="break-words">
+          {l.label}
+          {l.validation ? (
+            <span className="mt-1 flex flex-wrap items-center justify-end gap-x-2 gap-y-0.5 md:justify-start">
+              <StatusBadge
+                label={
+                  l.validation.byThisAssistant
+                    ? `Validée par ${who}`
+                    : "Validée par un autre assistant"
+                }
+                variant="warning"
+              />
+              {l.validation.note ? (
+                <span className="text-ink-faint text-xs">
+                  {l.validation.note}
+                </span>
+              ) : null}
+            </span>
+          ) : null}
+        </span>
+      ),
     },
     {
       header: "Montant",
@@ -305,6 +330,24 @@ export function CommissionView({
                 {formatPrice(row.commission)}
               </span>
             </p>
+            {validated.count > 0 ? (
+              <p
+                role="note"
+                className="bg-warning-bg text-warning-text mt-3 rounded-md px-3 py-2 text-sm"
+              >
+                {validated.count === 1
+                  ? "1 vente de ce mois a été validée"
+                  : `${validated.count} ventes de ce mois ont été validées`}{" "}
+                par {who} :{" "}
+                <span className="tabular font-semibold">
+                  {formatPrice(validated.amount)}
+                </span>
+                .
+                {mode === "owner"
+                  ? " Comparez avec votre compte Mobile Money."
+                  : ""}
+              </p>
+            ) : null}
           </>
         )}
       </Panel>

@@ -21,6 +21,7 @@ type Db = Pick<
   | "commissionRate"
   | "commissionPayout"
   | "profile"
+  | "adminAuditLog"
 >;
 
 /** Commission vue depuis le tableau de bord : de quoi afficher trois tuiles, rien de plus. */

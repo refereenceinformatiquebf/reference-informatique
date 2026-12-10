@@ -24,6 +24,7 @@ type Db = Pick<
   | "whatsappClient"
   | "commissionRate"
   | "commissionPayout"
+  | "adminAuditLog"
 >;
 
 /** Commission d'un assistant, vue par le propriétaire dans l'écran Équipe : de quoi savoir ce qu'il reste à verser. */

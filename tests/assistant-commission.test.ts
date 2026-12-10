@@ -20,12 +20,80 @@ import {
   rowForMonth,
   percentLabel,
   rateAt,
+  selfValidatedTotals,
   upcomingCommission,
+  validationNote,
   type CommissionClient,
   type CommissionOrder,
   type CommissionPayout,
   type RateStep,
 } from "../lib/assistant/commission";
+
+describe("ventes dont l'assistant a noté lui-même le paiement", () => {
+  const order = (
+    id: string,
+    amount: number,
+    validation?: CommissionOrder["validation"],
+  ): CommissionOrder => ({
+    id,
+    amount,
+    status: "PAYE",
+    createdAt: new Date("2026-12-10T09:00:00Z"),
+    paidAt: new Date("2026-12-10T10:00:00Z"),
+    clientName: "Awa",
+    productName: "Pack",
+    validation,
+  });
+  const steps: RateStep[] = [{ effectiveFrom: "2026-01-01", rateBp: 4000 }];
+
+  it("la marque suit la ligne ; les autres ventes n'en ont aucune", () => {
+    const lines = buildLines(
+      [
+        order("aaaaaaaa-1", 10_000, {
+          byThisAssistant: true,
+          note: "Wave, réf. 4471",
+        }),
+        order("bbbbbbbb-2", 4_000),
+        order("cccccccc-3", 5_000, null),
+      ],
+      [],
+      steps,
+    );
+    const byRef = new Map(lines.map((l) => [l.ref, l]));
+    assert.deepEqual(byRef.get("AAAAAAAA")?.validation, {
+      byThisAssistant: true,
+      note: "Wave, réf. 4471",
+    });
+    assert.equal("validation" in (byRef.get("BBBBBBBB") ?? {}), false);
+    assert.equal("validation" in (byRef.get("CCCCCCCC") ?? {}), false);
+  });
+
+  it("le total ne compte que les ventes validées par CET assistant", () => {
+    const lines = buildLines(
+      [
+        order("aaaaaaaa-1", 10_000, { byThisAssistant: true, note: null }),
+        order("bbbbbbbb-2", 4_000, { byThisAssistant: true, note: "Espèces" }),
+        order("cccccccc-3", 5_000, { byThisAssistant: false, note: "Wave" }),
+        order("dddddddd-4", 7_000),
+      ],
+      [],
+      steps,
+    );
+    assert.deepEqual(selfValidatedTotals(lines), { count: 2, amount: 14_000 });
+    assert.deepEqual(selfValidatedTotals([]), { count: 0, amount: 0 });
+  });
+
+  it("le motif est affiché tel que l'assistant l'a écrit", () => {
+    assert.equal(
+      validationNote("Paiement confirmé par l'assistant : Wave, réf. 4471"),
+      "Wave, réf. 4471",
+    );
+    assert.equal(validationNote("Orange Money"), "Orange Money");
+    assert.equal(validationNote("Paiement confirmé par l'assistant : "), null);
+    assert.equal(validationNote(null), null);
+    assert.equal(validationNote(undefined), null);
+  });
+});
 
 const at = (iso: string) => new Date(iso);
 const NOW = at("2026-12-10T15:00:00Z");

@@ -52,7 +52,42 @@ export type CommissionOrder = {
   paidAt: Date | null;
   clientName: string;
   productName: string;
+  /** Paiement noté par un assistant (« Le client a payé »), s'il y a lieu. */
+  validation?: AssistantValidation | null;
 };
+
+/**
+ * Vente dont le paiement a été noté À LA MAIN par un assistant : ni confirmé en ligne, ni validé par
+ * le propriétaire. Le propriétaire les repère pour les comparer avec son compte Mobile Money.
+ */
+export type AssistantValidation = {
+  /** true : par l'assistant dont c'est le relevé ; false : par un autre assistant. */
+  byThisAssistant: boolean;
+  /** Ce qu'il a écrit : « Wave, référence 1234 ». */
+  note: string | null;
+};
+
+/** Le motif tel que l'assistant l'a écrit, sans la phrase ajoutée par le journal d'audit. */
+export function validationNote(
+  summary: string | null | undefined,
+): string | null {
+  const note = (summary ?? "")
+    .replace(/^Paiement confirmé par l'assistant\s*:\s*/, "")
+    .trim();
+  return note || null;
+}
+
+/** Combien de ventes de ces lignes ont été validées par cet assistant, et pour quel montant. */
+export function selfValidatedTotals(lines: readonly StatementLine[]): {
+  count: number;
+  amount: number;
+} {
+  const mine = lines.filter((line) => line.validation?.byThisAssistant);
+  return {
+    count: mine.length,
+    amount: mine.reduce((sum, line) => sum + line.amount, 0),
+  };
+}
 
 export type CommissionClient = {
   id: string;
@@ -84,6 +119,8 @@ export type StatementLine = {
   amount: number;
   rateBp: number;
   commission: number;
+  /** Présent seulement si un assistant a noté lui-même le paiement. */
+  validation?: AssistantValidation;
 };
 
 /** Toutes les lignes qui comptent, de la plus ancienne à la plus récente. */
@@ -106,6 +143,7 @@ export function buildLines(
       amount: order.amount,
       rateBp,
       commission: commissionOf(order.amount, rateBp),
+      ...(order.validation ? { validation: order.validation } : {}),
     });
   }
   for (const client of clients) {

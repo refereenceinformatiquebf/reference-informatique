@@ -119,6 +119,23 @@ try {
         assert.equal(c.statement.totals.base, 24_500);
       });
 
+      // --- ventes dont l'assistant a noté lui-même le paiement : repérées avec son motif -------
+      await tx.payment.create({ data: { orderId: a1, provider: "WHATSAPP_MANUAL", providerRef: `manual:${a1}`, amount: 10_000, status: "validated_by_assistant" } });
+      await tx.adminAuditLog.create({ data: { adminId: A.id, action: "order.assistant_paid", entity: "order", entityId: a1, summary: "Paiement confirmé par l'assistant : Wave, réf. 4471" } });
+      await tx.payment.create({ data: { orderId: a2, provider: "WHATSAPP_MANUAL", providerRef: `manual:${a2}`, amount: 4_000, status: "validated_by_admin" } });
+      const flagged = await loadCommission(A.id, NOW, tx);
+      const lineOf = (id: string) => flagged.lines.find((line) => line.ref === id.slice(0, 8).toUpperCase());
+      ok("vente validée par l'assistant : marquée, avec le motif qu'il a écrit", () => {
+        assert.deepEqual(lineOf(a1)?.validation, { byThisAssistant: true, note: "Wave, réf. 4471" });
+      });
+      ok("vente validée par le propriétaire : aucune marque ; les fiches WhatsApp non plus", () => {
+        assert.equal(lineOf(a2)?.validation, undefined);
+        assert.ok(flagged.lines.filter((line) => line.kind === "WHATSAPP").every((line) => !line.validation));
+      });
+      ok("la marque ne change aucun montant", () => {
+        assert.deepEqual(flagged.statement.totals, c.statement.totals);
+      });
+
       // --- cohérence avec le tableau de bord --------------------------------------------------
       const board = await loadAssistantDashboard(A, 30, NOW, tx);
       ok("le chiffre d'affaires du tableau de bord est exactement la base de la commission", () =>

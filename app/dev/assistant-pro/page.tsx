@@ -113,6 +113,13 @@ const ORDERS: CommissionOrder[] = [
     paidAt: at(`2026-12-${String(2 + i * 2).padStart(2, "0")}T10:00:00Z`),
     clientName: names[i % 5],
     productName: "Pack Activation Windows 10/11 + Office 365",
+    // Deux ventes dont l'assistant a noté lui-même le paiement (marque + motif).
+    validation:
+      i === 6
+        ? { byThisAssistant: true, note: "Wave, référence 4471-882" }
+        : i === 8
+          ? { byThisAssistant: true, note: "Espèces reçues en main propre" }
+          : null,
   })),
   {
     id: "bbbbbbbb-1111-4222-8333-444455556666",

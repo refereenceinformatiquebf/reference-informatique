@@ -10,6 +10,8 @@ import {
   isCalendarDay,
   rateAt,
   upcomingCommission,
+  validationNote,
+  type AssistantValidation,
   type CommissionPayout,
   type RateStep,
   type Statement,
@@ -18,8 +20,47 @@ import {
 
 type Db = Pick<
   typeof prisma,
-  "order" | "whatsappClient" | "commissionRate" | "commissionPayout" | "profile"
+  | "order"
+  | "whatsappClient"
+  | "commissionRate"
+  | "commissionPayout"
+  | "profile"
+  | "adminAuditLog"
 >;
+
+/** Statut du paiement écrit par « Le client a payé » (voir lib/actions/assistant/payment.ts). */
+const ASSISTANT_PAYMENT_STATUS = "validated_by_assistant";
+
+/**
+ * Les ventes dont le paiement a été noté à la main par un assistant : lesquelles, par qui, avec quel
+ * motif. Le statut du paiement (écrit dans la même transaction que la validation) fait foi ; le journal
+ * d'audit dit qui et pourquoi.
+ */
+async function assistantValidations(
+  db: Db,
+  assistantId: string,
+  orderIds: string[],
+): Promise<Map<string, AssistantValidation>> {
+  if (orderIds.length === 0) return new Map();
+  const logs = await db.adminAuditLog.findMany({
+    where: { action: "order.assistant_paid", entityId: { in: orderIds } },
+    select: { entityId: true, adminId: true, summary: true },
+    orderBy: { createdAt: "asc" },
+  });
+  const byOrder = new Map(logs.map((log) => [log.entityId, log]));
+  return new Map(
+    orderIds.map((id) => {
+      const log = byOrder.get(id);
+      return [
+        id,
+        {
+          byThisAssistant: log ? log.adminId === assistantId : false,
+          note: validationNote(log?.summary),
+        },
+      ];
+    }),
+  );
+}
 
 export type CommissionData = {
   steps: RateStep[];
@@ -52,6 +93,10 @@ export async function loadCommission(
         product: { select: { name: true } },
         service: { select: { name: true } },
         profile: { select: { name: true } },
+        payments: {
+          where: { status: ASSISTANT_PAYMENT_STATUS },
+          select: { id: true },
+        },
       },
       take: 5000,
     }),
@@ -83,6 +128,13 @@ export async function loadCommission(
     effectiveFrom: rate.effectiveFrom.toISOString().slice(0, 10),
     rateBp: rate.rateBp,
   }));
+  const validations = await assistantValidations(
+    db,
+    assistantId,
+    orders
+      .filter((order) => order.payments.length > 0)
+      .map((order) => order.id),
+  );
   const commissionOrders = orders.map((order) => ({
     id: order.id,
     amount: order.amount,
@@ -91,6 +143,7 @@ export async function loadCommission(
     paidAt: order.paidAt,
     clientName: order.profile.name,
     productName: order.product?.name ?? order.service?.name ?? "Commande",
+    validation: validations.get(order.id) ?? null,
   }));
   const lines = buildLines(commissionOrders, clients, steps);
   const payoutViews: CommissionPayout[] = payouts.map((payout) => ({
