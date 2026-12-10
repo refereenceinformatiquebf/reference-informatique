@@ -201,6 +201,15 @@ export default async function AssistantDashboardFixturePage({
     dashboard,
     topFollowUps: empty ? [] : FOLLOW_UPS,
     recentClients: empty ? [] : CLIENTS.slice(0, 4),
+    commission: empty
+      ? null
+      : {
+          rateBp: 4000,
+          period: 17360,
+          previous: 6400,
+          balance: 11360,
+          upcoming: 3600,
+        },
     recentSales: empty
       ? []
       : [
@@ -248,6 +257,7 @@ export default async function AssistantDashboardFixturePage({
           clientBase: "#fiche",
           clientList: "#clients",
           orderList: owner ? undefined : "#commandes",
+          commission: "#commission",
         }}
         now={NOW}
       />

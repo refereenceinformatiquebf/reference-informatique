@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AssistantDashboardView } from "@/components/assistant/dashboard-view";
+import { AssistantTabs } from "@/components/admin/assistant-tabs";
 import { requireAdmin } from "@/lib/auth/dal";
 import { prisma } from "@/lib/prisma/client";
 import { parsePeriod } from "@/lib/assistant/dashboard";
@@ -45,6 +46,7 @@ export default async function AdminAssistantDashboardPage({
       title={assistant.name}
       subtitle={assistant.email ?? "Assistant"}
       back={{ href: "/admin/equipe", label: "Équipe" }}
+      tabs={<AssistantTabs assistantId={assistant.id} active="tableau" />}
       links={{
         clientBase: "/admin/clients-whatsapp",
         clientList: `/admin/clients-whatsapp?assistant=${assistant.id}`,

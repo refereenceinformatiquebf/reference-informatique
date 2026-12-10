@@ -4,6 +4,8 @@ import { AdminHeader } from "@/components/admin/ui";
 import { ClientActions } from "@/components/whatsapp-clients/client-actions";
 import { ClientDetail } from "@/components/whatsapp-clients/client-detail";
 import { EmailPreview } from "@/components/whatsapp-clients/email-preview";
+import { FicheStockPanel } from "@/components/stock/fiche-stock-panel";
+import { itemsForClient } from "@/lib/stock/server";
 import { requireAssistant } from "@/lib/auth/dal";
 import {
   archiveClientAction,
@@ -48,6 +50,8 @@ export default async function AssistantClientPage({
   // Fiche d'un autre assistant ou inexistante : la même page « introuvable ».
   if (!found) notFound();
   const { client, events } = found;
+  // Lecture tolérante : si le stock n'est pas encore installé, la fiche s'affiche quand même.
+  const stockItems = await itemsForClient(actor, id).catch(() => []);
   const flash = flashMessage(paramFlash((await searchParams).ok));
 
   const preview =
@@ -93,6 +97,12 @@ export default async function AssistantClientPage({
               archive: archiveClientAction,
               restore: restoreClientAction,
             }}
+          />
+          <FicheStockPanel
+            items={stockItems}
+            distributeHref={(kind) =>
+              `/assistant/licences?fiche=${client.id}&type=${kind}`
+            }
           />
           {preview ? (
             <div className="border-line bg-paper shadow-card rounded-2xl border p-4 sm:p-6">

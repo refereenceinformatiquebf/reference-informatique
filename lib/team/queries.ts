@@ -7,6 +7,7 @@ import {
   type ClientView,
 } from "@/lib/whatsapp-clients/rules";
 import { toView } from "@/lib/whatsapp-clients/server";
+import { loadCommission } from "@/lib/assistant/commission-server";
 import {
   lastActivity,
   summarizeDates,
@@ -17,8 +18,22 @@ import {
 
 type Db = Pick<
   typeof prisma,
-  "profile" | "order" | "orderEvent" | "whatsappClient"
+  | "profile"
+  | "order"
+  | "orderEvent"
+  | "whatsappClient"
+  | "commissionRate"
+  | "commissionPayout"
 >;
+
+/** Commission d'un assistant, vue par le propriétaire dans l'écran Équipe : de quoi savoir ce qu'il reste à verser. */
+export type TeamCommission = {
+  rateBp: number;
+  earned: number;
+  paid: number;
+  /** Reste à verser (négatif : avance déjà versée). */
+  balance: number;
+};
 
 export type TeamOrderRow = {
   id: string;
@@ -41,7 +56,32 @@ export type AssistantOverview = {
   recent: TeamOrderRow[];
   /** Clients WhatsApp enregistrés par cet assistant (vide si la base n'est pas encore créée). */
   clients: { summary: ClientSummary; recent: ClientView[] };
+  /** null si la commission est indisponible (tables pas encore créées). */
+  commission: TeamCommission | null;
 };
+
+/** Commission d'un assistant. Lecture TOLÉRANTE : l'écran Équipe ne doit jamais dépendre d'elle. */
+async function loadTeamCommission(
+  db: Db,
+  assistantId: string,
+  now: Date,
+): Promise<TeamCommission | null> {
+  try {
+    const data = await loadCommission(assistantId, now, db);
+    return {
+      rateBp: data.currentRateBp,
+      earned: data.statement.totals.commission,
+      paid: data.statement.totals.paid,
+      balance: data.statement.totals.balance,
+    };
+  } catch (error) {
+    console.error(
+      "[team] commission indisponible :",
+      error instanceof Error ? error.message : error,
+    );
+    return null;
+  }
+}
 
 /**
  * Fiches « Clients WhatsApp » des assistants. Lecture TOLÉRANTE : si la table n'existe pas encore
@@ -109,7 +149,11 @@ export async function getTeamOverview(
       : Promise.resolve([]),
   ]);
 
-  return assistants.map((assistant) => {
+  const commissions = await Promise.all(
+    assistants.map((assistant) => loadTeamCommission(db, assistant.id, now)),
+  );
+
+  return assistants.map((assistant, index) => {
     const mine = orders.filter((order) => order.createdById === assistant.id);
     const chased = chases.filter(
       (event) => event.actorLabel === assistant.email,
@@ -136,6 +180,7 @@ export async function getTeamOverview(
         summary: summarizeClients(myClients, now),
         recent: myClients.slice(0, 5),
       },
+      commission: commissions[index] ?? null,
       recent: mine.slice(0, 15).map((order) => ({
         id: order.id,
         ref: order.id.slice(0, 8).toUpperCase(),

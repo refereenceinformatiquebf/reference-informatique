@@ -14,6 +14,7 @@ import { registerClient, type StaffActor } from "../../lib/whatsapp-clients/serv
 import { clientSchema } from "../../lib/whatsapp-clients/rules";
 import { loadCommission, recordPayout, setCommissionRate, voidPayout } from "../../lib/assistant/commission-server";
 import { loadAssistantDashboard } from "../../lib/assistant/dashboard-queries";
+import { getTeamOverview } from "../../lib/team/queries";
 
 class Rollback extends Error {}
 
@@ -122,6 +123,12 @@ try {
       const board = await loadAssistantDashboard(A, 30, NOW, tx);
       ok("le chiffre d'affaires du tableau de bord est exactement la base de la commission", () =>
         assert.equal(board.dashboard.revenue.total.current, c.statement.totals.base));
+      ok("tableau de bord : les tuiles de commission reprennent le relevé (taux, période, reste à verser, à venir)", () => {
+        assert.equal(board.commission?.rateBp, 4000);
+        assert.equal(board.commission?.period, c.statement.totals.commission);
+        assert.equal(board.commission?.balance, c.statement.totals.balance);
+        assert.equal(board.commission?.upcoming, c.upcoming.commission);
+      });
 
       // --- changement de taux : le passé ne bouge pas -----------------------------------------
       const later = await setCommissionRate(ADMIN, A.id, 5000, today, tx);
@@ -196,6 +203,22 @@ try {
         assert.equal(cb.payouts.length, 0);
         assert.equal(cb.statement.totals.base, 88_000 + 50_000);
         assert.equal(cb.statement.totals.commission, 0);
+      });
+
+      // --- le propriétaire voit la commission de chaque assistant dans l'écran Équipe -----------
+      const team = await getTeamOverview(new Date(), tx);
+      const teamA = team.find((member) => member.id === A.id);
+      const teamB = team.find((member) => member.id === B.id);
+      ok("équipe : gagnée, versée et reste à verser de l'assistant A (avance comprise)", () => {
+        assert.equal(teamA?.commission?.rateBp, adv.currentRateBp);
+        assert.equal(teamA?.commission?.earned, adv.statement.totals.commission);
+        assert.equal(teamA?.commission?.paid, adv.statement.totals.paid);
+        assert.equal(teamA?.commission?.balance, adv.statement.totals.balance);
+        assert.ok((teamA?.commission?.balance ?? 0) < 0);
+      });
+      ok("équipe : l'assistant B n'a ni taux ni commission", () => {
+        assert.equal(teamB?.commission?.rateBp, 0);
+        assert.equal(teamB?.commission?.earned, 0);
       });
 
       throw new Rollback();

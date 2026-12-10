@@ -28,7 +28,8 @@ export type AdminIconKey =
   | "equipe"
   | "relances"
   | "nouvelle"
-  | "clientsWhatsapp";
+  | "clientsWhatsapp"
+  | "commission";
 
 export type AdminNavItem = {
   href: string;
@@ -92,6 +93,11 @@ export function buildAdminNav(counts: AdminCounts): AdminNavGroup[] {
           icon: "clientsWhatsapp",
         },
         { href: "/admin/licences", label: "Licences EDN", icon: "licences" },
+        {
+          href: "/admin/licences-assistant",
+          label: "Licences et codes",
+          icon: "acces",
+        },
       ],
     },
     {

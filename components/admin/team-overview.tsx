@@ -6,6 +6,7 @@ import {
   type Column,
 } from "@/components/admin/ui";
 import type { AssistantOverview, TeamOrderRow } from "@/lib/team/queries";
+import { percentLabel } from "@/lib/assistant/commission";
 import {
   formatDate,
   formatPrice,
@@ -21,7 +22,7 @@ function Tile({
 }: {
   label: string;
   value: string | number;
-  detail?: string;
+  detail?: React.ReactNode;
 }) {
   return (
     <div className="border-line bg-paper-raised rounded-xl border p-4">
@@ -72,7 +73,7 @@ export function AssistantCard({
   actions?: React.ReactNode;
   now?: Date;
 }) {
-  const { orders, chases, clients } = assistant;
+  const { orders, chases, clients, commission } = assistant;
   return (
     <Panel
       title={assistant.name}
@@ -109,6 +110,44 @@ export function AssistantCard({
           detail={`Aujourd'hui ${chases.today} · 7 j ${chases.last7Days} · 30 j ${chases.last30Days}`}
         />
       </div>
+
+      {commission && commission.rateBp > 0 ? (
+        <div className="mt-5">
+          <h3 className="text-ink mb-3 text-sm font-semibold">
+            Commission ({percentLabel(commission.rateBp)})
+          </h3>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Tile
+              label="Gagnée"
+              value={formatPrice(commission.earned)}
+              detail="Depuis le début"
+            />
+            <Tile label="Versée" value={formatPrice(commission.paid)} />
+            <Tile
+              label={
+                commission.balance < 0 ? "Avance à déduire" : "Reste à verser"
+              }
+              value={formatPrice(Math.abs(commission.balance))}
+              detail={
+                commission.balance > 0
+                  ? "À payer à l'assistant"
+                  : commission.balance < 0
+                    ? "Versé en avance"
+                    : "Tout est à jour"
+              }
+            />
+            <Tile
+              label="Détail et versements"
+              value="→"
+              detail={
+                <RowLink href={"/admin/equipe/" + assistant.id + "/commission"}>
+                  Ouvrir la commission
+                </RowLink>
+              }
+            />
+          </div>
+        </div>
+      ) : null}
 
       <div className="mt-5">
         <h3 className="text-ink mb-3 text-sm font-semibold">

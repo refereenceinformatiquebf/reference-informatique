@@ -291,3 +291,22 @@ export function monthLabel(month: string): string {
     timeZone: "UTC",
   });
 }
+
+/**
+ * La ligne d'un mois du relevé ; si ce mois est hors du relevé (avant le début, ou mois à venir), une
+ * ligne à zéro dont le solde est celui du dernier mois connu avant lui.
+ */
+export function rowForMonth(statement: Statement, month: string): MonthRow {
+  const found = statement.months.find((row) => row.month === month);
+  if (found) return found;
+  const before = statement.months.filter((row) => row.month < month).at(-1);
+  return {
+    month,
+    manual: 0,
+    whatsapp: 0,
+    base: 0,
+    commission: 0,
+    paid: 0,
+    balance: before?.balance ?? 0,
+  };
+}

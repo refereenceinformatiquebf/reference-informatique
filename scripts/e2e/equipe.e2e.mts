@@ -48,14 +48,19 @@ try {
 
     // Tolérance : si la table des clients WhatsApp n'existe pas encore (code déployé avant la
     // migration), l'écran Équipe fonctionne comme avant. On simule l'erreur sans casser la transaction.
-    const noTable = Object.create(tx, {
-      whatsappClient: {
-        value: {
-          findMany: async () => {
-            throw new Error('relation "whatsapp_clients" does not exist');
-          },
+    // Les tables des clients WhatsApp, des taux et des versements n'existent pas encore : on simule l'erreur
+    // de la base SANS toucher la transaction (une vraie erreur SQL l'abîmerait).
+    const missing = (table: string) => ({
+      value: {
+        findMany: async () => {
+          throw new Error(`relation "${table}" does not exist`);
         },
       },
+    });
+    const noTable = Object.create(tx, {
+      whatsappClient: missing("whatsapp_clients"),
+      commissionRate: missing("assistant_commission_rates"),
+      commissionPayout: missing("assistant_commission_payouts"),
     });
     const tolerant = await getTeamOverview(new Date(), noTable);
     ok("équipe : table des clients absente → l'écran fonctionne, compteurs à zéro", () => {
@@ -63,6 +68,7 @@ try {
       assert.ok(me);
       assert.equal(me.clients.summary.total, 0);
       assert.deepEqual(me.clients.recent, []);
+      assert.equal(me.commission, null);
     });
 
     await applyWhatsappMigration(tx);

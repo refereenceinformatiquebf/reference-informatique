@@ -81,6 +81,7 @@ try {
         assert.equal(d1.ok && d2.ok, true);
         assert.notEqual(d1.ok && d1.item.value, d2.ok && d2.item.value);
         assert.equal(d1.ok && d1.item.value, "9000");
+        assert.equal(d2.ok && d2.item.value, "9001");
         assert.equal(d1.ok && d1.item.status, "ENVOYE");
         assert.equal(d1.ok && d1.item.sentById, A.id);
         assert.equal(d1.ok && d1.item.clientName, "Awa Ouédraogo");

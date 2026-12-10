@@ -8,10 +8,33 @@ import {
   type AssistantDashboard,
 } from "./dashboard";
 import { listFollowUps, type AssistantOrderRow } from "./queries";
+import { commissionBetween } from "./commission";
+import { loadCommission } from "./commission-server";
 import type { ClientView } from "@/lib/whatsapp-clients/rules";
 import { toView } from "@/lib/whatsapp-clients/server";
 
-type Db = Pick<typeof prisma, "order" | "orderEvent" | "whatsappClient">;
+type Db = Pick<
+  typeof prisma,
+  | "order"
+  | "orderEvent"
+  | "whatsappClient"
+  | "commissionRate"
+  | "commissionPayout"
+  | "profile"
+>;
+
+/** Commission vue depuis le tableau de bord : de quoi afficher trois tuiles, rien de plus. */
+export type DashboardCommission = {
+  rateBp: number;
+  /** Commission des lignes de la période choisie. */
+  period: number;
+  /** Commission de la période précédente de même durée. */
+  previous: number;
+  /** Reste à verser (négatif : avance déjà versée). */
+  balance: number;
+  /** Commission des commandes en attente de paiement. */
+  upcoming: number;
+};
 
 /** Une vente récente (commande manuelle payée) : de quoi la reconnaître, rien de plus. */
 export type RecentSale = {
@@ -29,6 +52,8 @@ export type AssistantDashboardData = {
   topFollowUps: AssistantOrderRow[];
   recentClients: ClientView[];
   recentSales: RecentSale[];
+  /** null si le taux n'est pas défini ou si la commission est indisponible (tables pas encore créées). */
+  commission: DashboardCommission | null;
 };
 
 /**
@@ -47,8 +72,8 @@ export async function loadAssistantDashboard(
     email: assistant.email,
     name: assistant.name,
   });
-  const { prevFrom } = windowFor(days, now);
 
+  const { from, end, prevFrom } = windowFor(days, now);
   const [orders, clientRows, chaseRows, followUps, recent] = await Promise.all([
     db.order.findMany({
       where: { createdById: assistant.id },
@@ -96,6 +121,26 @@ export async function loadAssistantDashboard(
       : [];
 
   const clients = clientRows.map(toView);
+  const day = (date: Date) => date.toISOString().slice(0, 10);
+  // Lecture TOLÉRANTE : la commission ne doit jamais empêcher le tableau de bord de s'afficher.
+  let commission: DashboardCommission | null = null;
+  try {
+    const data = await loadCommission(assistant.id, now, db);
+    if (data.currentRateBp > 0) {
+      commission = {
+        rateBp: data.currentRateBp,
+        period: commissionBetween(data.lines, day(from), day(end)),
+        previous: commissionBetween(data.lines, day(prevFrom), day(from)),
+        balance: data.statement.totals.balance,
+        upcoming: data.upcoming.commission,
+      };
+    }
+  } catch (error) {
+    console.error(
+      "[dashboard] commission indisponible :",
+      error instanceof Error ? error.message : error,
+    );
+  }
   return {
     dashboard: buildAssistantDashboard({
       now,
@@ -111,6 +156,7 @@ export async function loadAssistantDashboard(
         lastChaseAt: row.lastChase?.at ?? null,
       })),
     }),
+    commission,
     topFollowUps: followUps.slice(0, 3),
     recentClients: clients.filter((client) => !client.archivedAt).slice(0, 4),
     recentSales: recent.map((order) => ({

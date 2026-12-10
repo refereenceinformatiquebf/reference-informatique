@@ -82,6 +82,8 @@ export type DashboardViewData = {
     total: number;
     paid: number;
     waiting: number;
+    /** Commission à verser (négatif : avance) ; null si aucun taux n'est défini. */
+    commissionBalance: number | null;
     /** Clients WhatsApp enregistrés par cet assistant. */
     clients: {
       active: number;
@@ -490,6 +492,18 @@ export function DashboardView({ data }: { data: DashboardViewData }) {
                           {member.clients.receipts} reçu
                           {member.clients.receipts > 1 ? "s" : ""}
                         </p>
+                        {member.commissionBalance !== null ? (
+                          <p className="text-ink-faint text-xs">
+                            Commission{" "}
+                            {member.commissionBalance < 0
+                              ? "(avance à déduire)"
+                              : "à verser"}{" "}
+                            :{" "}
+                            <span className="text-ink font-medium">
+                              {formatPrice(Math.abs(member.commissionBalance))}
+                            </span>
+                          </p>
+                        ) : null}
                       </div>
                       <p
                         className="text-ink tabular text-[1.5rem] leading-none font-semibold"

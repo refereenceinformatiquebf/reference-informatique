@@ -17,6 +17,7 @@ import {
   monthOf,
   parseMonth,
   parsePercent,
+  rowForMonth,
   percentLabel,
   rateAt,
   upcomingCommission,
@@ -389,6 +390,25 @@ describe("cohérence avec le tableau de bord (même base de calcul)", () => {
         .reduce((s, l) => s + l.amount, 0),
       board.revenue.whatsapp.current,
     );
+  });
+});
+
+describe("ligne d'un mois", () => {
+  const statement = buildStatement(
+    buildLines([order({ paidAt: at("2026-11-10T10:00:00Z") })], [], FORTY),
+    [],
+    NOW,
+  );
+
+  it("un mois du relevé est rendu tel quel", () => {
+    assert.equal(rowForMonth(statement, "2026-11").commission, 1600);
+  });
+
+  it("un mois hors relevé : zéros, avec le solde du dernier mois connu avant lui", () => {
+    const future = rowForMonth(statement, "2027-03");
+    assert.deepEqual([future.base, future.commission, future.paid], [0, 0, 0]);
+    assert.equal(future.balance, statement.months.at(-1)!.balance);
+    assert.equal(rowForMonth(statement, "2025-01").balance, 0);
   });
 });
 

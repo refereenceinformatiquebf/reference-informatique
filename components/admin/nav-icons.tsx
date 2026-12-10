@@ -15,6 +15,7 @@ import {
   IconMessage,
   IconPack,
   IconPlus,
+  IconPortefeuille,
   IconPouls,
   IconReglages,
   IconService,
@@ -49,6 +50,7 @@ const ICONS: Record<AdminIconKey, (props: IconProps) => React.ReactElement> = {
   relances: IconWhatsapp,
   nouvelle: IconPlus,
   clientsWhatsapp: IconGroupe,
+  commission: IconPortefeuille,
 };
 
 export function AdminIcon({

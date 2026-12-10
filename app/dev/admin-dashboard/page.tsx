@@ -262,6 +262,7 @@ function buildData(state: string): DashboardViewData {
         total: 58,
         paid: 44,
         waiting: 14,
+        commissionBalance: 12680,
         clients: {
           active: 27,
           today: 3,
@@ -280,6 +281,7 @@ function buildData(state: string): DashboardViewData {
         total: 12,
         paid: 9,
         waiting: 3,
+        commissionBalance: null,
         clients: {
           active: 1,
           today: 0,

@@ -92,7 +92,7 @@ bord ; bout en bout sur la vraie base ; PDF valide.
 - [ ] 10 Base de données
 - [x] 11 Stock
 - [x] 12 Import du premier lot (script prêt, contrôle fait : le lot 3 est entièrement neuf ; écriture en production en attente d’accord)
-- [ ] 13 Commission
-- [ ] 14 Espace de l'assistant
-- [ ] 15 Vue du propriétaire
+- [x] 13 Commission (taux 40 % avec historique, relevé mensuel PDF, versements ; taux d’Alex à enregistrer en production après accord)
+- [x] 14 Espace de l'assistant (Ma commission, Distribuer licences et codes, panneau sur la fiche client, alerte de stock bas)
+- [x] 15 Vue du propriétaire (Licences et codes, commission par assistant, versements, carte Équipe et tableau de bord)
 - [ ] 16 Recette et mise en ligne

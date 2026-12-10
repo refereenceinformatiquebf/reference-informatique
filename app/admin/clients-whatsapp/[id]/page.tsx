@@ -4,6 +4,8 @@ import { AdminHeader } from "@/components/admin/ui";
 import { ClientActions } from "@/components/whatsapp-clients/client-actions";
 import { ClientDetail } from "@/components/whatsapp-clients/client-detail";
 import { EmailPreview } from "@/components/whatsapp-clients/email-preview";
+import { FicheStockPanel } from "@/components/stock/fiche-stock-panel";
+import { itemsForClient } from "@/lib/stock/server";
 import { requireAdmin } from "@/lib/auth/dal";
 import {
   archiveClientAdminAction,
@@ -48,6 +50,7 @@ export default async function AdminClientPage({
   ]);
   if (!found) notFound();
   const { client, events } = found;
+  const stockItems = await itemsForClient(actor, id).catch(() => []);
   const flash = flashMessage(paramFlash((await searchParams).ok));
 
   const preview =
@@ -96,6 +99,7 @@ export default async function AdminClientPage({
               remove: deleteClientAdminAction,
             }}
           />
+          <FicheStockPanel items={stockItems} />
           {preview ? (
             <div className="border-line bg-paper shadow-card rounded-2xl border p-4 sm:p-6">
               <EmailPreview

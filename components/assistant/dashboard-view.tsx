@@ -18,7 +18,8 @@ import {
   IconPortefeuille,
   IconWhatsapp,
 } from "@/components/icons";
-import { sharesOf } from "@/lib/admin/dashboard-math";
+import { sharesOf, trendOf } from "@/lib/admin/dashboard-math";
+import { percentLabel } from "@/lib/assistant/commission";
 import { PERIODS, type Period } from "@/lib/assistant/dashboard";
 import type { AssistantDashboardData } from "@/lib/assistant/dashboard-queries";
 import { formatDate, formatPrice, timeAgo } from "@/lib/format";
@@ -33,6 +34,8 @@ export type DashboardLinks = {
   clientBase: string;
   clientList: string;
   orderList?: string;
+  /** Page « Ma commission » (assistant) ou commission de cet assistant (propriétaire). */
+  commission?: string;
 };
 
 function Progress({ value, label }: { value: number; label: string }) {
@@ -92,6 +95,7 @@ export function AssistantDashboardView({
   title,
   subtitle,
   back,
+  tabs,
   now = new Date(),
 }: {
   data: AssistantDashboardData;
@@ -102,9 +106,21 @@ export function AssistantDashboardView({
   title: string;
   subtitle?: string;
   back?: { href: string; label: string };
+  /** Onglets du propriétaire (tableau de bord, commission, licences). */
+  tabs?: React.ReactNode;
   now?: Date;
 }) {
-  const { dashboard: d, topFollowUps, recentClients, recentSales } = data;
+  const {
+    dashboard: d,
+    topFollowUps,
+    recentClients,
+    recentSales,
+    commission,
+  } = data;
+  const compared =
+    period.days === 1
+      ? "par rapport à hier"
+      : `par rapport aux ${period.days} jours précédents`;
   const [manualShare, whatsappShare] = sharesOf([
     d.revenue.manual.current,
     d.revenue.whatsapp.current,
@@ -145,6 +161,8 @@ export function AssistantDashboardView({
           ) : undefined
         }
       />
+
+      {tabs ? <div className="mb-5">{tabs}</div> : null}
 
       <div className="mb-5">
         <SegmentedLinks
@@ -193,6 +211,48 @@ export function AssistantDashboardView({
           }
         />
       </div>
+
+      {commission ? (
+        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <StatTile
+            label={`Ma commission · ${percentLabel(commission.rateBp)}`}
+            value={<Money amount={commission.period} />}
+            icon={<IconPortefeuille size={18} />}
+            trend={
+              trendOf(commission.period, commission.previous, compared) ??
+              undefined
+            }
+            href={links.commission}
+          />
+          <StatTile
+            tone={
+              commission.balance < 0
+                ? "alert"
+                : commission.balance > 0
+                  ? "success"
+                  : "default"
+            }
+            label={
+              commission.balance < 0 ? "Avance à déduire" : "Reste à verser"
+            }
+            value={<Money amount={Math.abs(commission.balance)} />}
+            hint={
+              commission.balance > 0
+                ? "à recevoir du propriétaire"
+                : commission.balance < 0
+                  ? "versé en avance"
+                  : "tout est à jour"
+            }
+            href={links.commission}
+          />
+          <StatTile
+            label="Commission à venir"
+            value={<Money amount={commission.upcoming} />}
+            hint="si les commandes en attente sont payées"
+            href={links.commission}
+          />
+        </div>
+      ) : null}
 
       <Panel
         title="Évolution du chiffre d'affaires"

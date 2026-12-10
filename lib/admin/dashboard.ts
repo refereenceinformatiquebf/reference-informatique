@@ -40,6 +40,10 @@ export async function getDashboardView(): Promise<DashboardViewData> {
       total: member.orders.total,
       paid: member.orders.paid,
       waiting: member.orders.waiting,
+      commissionBalance:
+        member.commission && member.commission.rateBp > 0
+          ? member.commission.balance
+          : null,
       clients: {
         active: member.clients.summary.active,
         today: member.clients.summary.today,

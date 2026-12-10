@@ -103,7 +103,6 @@ if (ednEnv) {
   const attachedAct = attached.length ? await edn.from("expert_license_activations").select("license_key").in("license_key", attached) : { data: [] as { license_key: string }[] };
   const usedKeys = new Set((attachedAct.data ?? []).map((a) => a.license_key));
   usedCodes = new Set(codeRows.filter((r) => r.license_key && usedKeys.has(r.license_key)).map((r) => String(r.access_code)));
-  const onlineSet = new Set(found.LICENCE_EN_LIGNE);
   console.log(`  codes à 4 chiffres : ${codeRows.length}/${found.CODE_4.length} connus · licence attachée activée sur une machine (= code UTILISÉ) : ${usedCodes.size} · inconnus de leur base : ${found.CODE_4.length - codeRows.length} · espaces : ${JSON.stringify(bySlug)}`);
 
   const online = await edn.from("expert_licenses").select("license_key, revoked").in("license_key", found.LICENCE_EN_LIGNE);

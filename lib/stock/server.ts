@@ -87,8 +87,16 @@ export async function importStock(
   db: Db = prisma,
 ): Promise<{ added: number; ignored: number }> {
   if (items.length === 0) return { added: 0, ignored: 0 };
+  // createMany donne le même received_at à tout le lot, et l'id est un UUID aléatoire : sans ce décalage
+  // d'une milliseconde par valeur, le tirage (ORDER BY received_at, id) servirait le lot dans le désordre.
+  const base = Date.now();
   const result = await db.stockItem.createMany({
-    data: items.map((item) => ({ kind: item.kind, value: item.value, lot })),
+    data: items.map((item, index) => ({
+      kind: item.kind,
+      value: item.value,
+      lot,
+      receivedAt: new Date(base + index),
+    })),
     skipDuplicates: true,
   });
   return { added: result.count, ignored: items.length - result.count };

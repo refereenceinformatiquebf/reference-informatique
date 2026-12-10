@@ -39,6 +39,7 @@ export default async function AssistantDashboardPage({
         clientBase: "/assistant/clients",
         clientList: "/assistant/clients",
         orderList: "/assistant/commandes",
+        commission: "/assistant/commission",
       }}
       now={now}
     />

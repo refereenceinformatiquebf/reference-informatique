@@ -81,6 +81,7 @@ const ASSISTANTS: AssistantOverview[] = [
     chases: summarizeDates(CHASES, NOW),
     lastActivity: ago(1),
     clients: { summary: summarizeClients(CLIENTS, NOW), recent: CLIENTS },
+    commission: { rateBp: 4000, earned: 26680, paid: 14000, balance: 12680 },
     recent: [
       {
         id: "00000000-0000-4000-8000-000000000001",
@@ -121,6 +122,7 @@ const ASSISTANTS: AssistantOverview[] = [
     chases: summarizeDates([], NOW),
     lastActivity: null,
     clients: { summary: summarizeClients([], NOW), recent: [] },
+    commission: null,
     recent: [],
   },
 ];
