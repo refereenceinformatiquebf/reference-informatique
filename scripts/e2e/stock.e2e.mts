@@ -52,6 +52,10 @@ try {
   await prisma.$transaction(
     async (tx) => {
       await applyWhatsappMigration(tx);
+      // Le stock réel (lots importés) est mis de côté DANS la transaction annulée : les décomptes et l'ordre
+      // de tirage testés ne dépendent ainsi d'aucune donnée de production, qui reste intacte.
+      await tx.$executeRawUnsafe(`UPDATE assistant_stock_items SET status = 'RETIRE'`);
+      const aside = (await getStockCounts(tx)).CODE_4.total;
 
       // 1. Import
       const report = parseImportText([...codes, ...online, ...offline, "9000", "bonjour"].join("\n"));
@@ -168,9 +172,9 @@ try {
       ok("assistant : retrait refusé", () => assert.equal(!noWithdraw.ok && noWithdraw.code, "refused"));
       const final = await getStockCounts(tx);
       ok("décompte final cohérent (total = 18, rien perdu)", () => {
-        assert.equal(final.CODE_4.total, 12);
-        assert.equal(final.CODE_4.withdrawn, 1);
-        assert.equal(final.CODE_4.available + final.CODE_4.sent + final.CODE_4.withdrawn, 12);
+        assert.equal(final.CODE_4.total, 12 + aside);
+        assert.equal(final.CODE_4.withdrawn, 1 + aside);
+        assert.equal(final.CODE_4.available + final.CODE_4.sent + final.CODE_4.withdrawn, 12 + aside);
       });
 
       throw new Rollback();
