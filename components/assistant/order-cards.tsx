@@ -18,10 +18,11 @@ import { cn } from "@/lib/utils";
  * jamais de tableau qui défile). Aucune adresse e-mail, aucun jeton : voir
  * lib/assistant/queries.ts.
  *
- * `chaseActions` : « J'ai relancé », la relance par e-mail et « Le client a payé », réservés à la
- * liste « À relancer » (une commande de moins d'une heure n'est pas encore à relancer).
- * `assistantId` : « Le client a payé » est masqué sur les commandes que l'assistant a créées
- * lui-même (le propriétaire valide celles-là). L'identifiant ne quitte jamais le serveur.
+ * `chaseActions` : « J'ai relancé » et la relance par e-mail, réservés à la liste « À relancer »
+ * (une commande de moins d'une heure n'est pas encore à relancer).
+ * « Le client a payé » : dans « À relancer », et sur les commandes que l'assistant a créées
+ * (`assistantId`), sans délai : un client qui paie avec lui se valide tout de suite.
+ * L'identifiant ne quitte jamais le serveur.
  */
 export function OrderCards({
   rows,
@@ -131,24 +132,25 @@ export function OrderCards({
                         variant="ghost"
                       />
                     ) : null}
-                    {row.createdById !== assistantId ? (
-                      <AdminAction
-                        action={markClientPaidAction}
-                        hidden={{ orderId: row.id }}
-                        label="Le client a payé"
-                        variant="outline"
-                        confirm={{
-                          title: "Le client a vraiment payé ?",
-                          description:
-                            "Sa commande passe à « payée » et il reçoit son accès par e-mail tout de suite. Le propriétaire est prévenu et voit que c'est vous qui l'avez noté.",
-                          confirmLabel: "Oui, il a payé",
-                          reasonLabel:
-                            "Comment a-t-il payé ? (Wave, Orange Money, espèces… avec la référence)",
-                          reasonRequired: true,
-                        }}
-                      />
-                    ) : null}
                   </>
+                ) : null}
+                {chaseActions ||
+                (assistantId && row.createdById === assistantId) ? (
+                  <AdminAction
+                    action={markClientPaidAction}
+                    hidden={{ orderId: row.id }}
+                    label="Le client a payé"
+                    variant="outline"
+                    confirm={{
+                      title: "Le client a vraiment payé ?",
+                      description:
+                        "Sa commande passe à « payée » et il reçoit son accès par e-mail tout de suite. Le propriétaire est prévenu et voit que c'est vous qui l'avez noté.",
+                      confirmLabel: "Oui, il a payé",
+                      reasonLabel:
+                        "Comment a-t-il payé ? (Wave, Orange Money, espèces… avec la référence)",
+                      reasonRequired: true,
+                    }}
+                  />
                 ) : null}
               </div>
             ) : null}

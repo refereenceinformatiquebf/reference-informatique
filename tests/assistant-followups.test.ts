@@ -13,6 +13,7 @@ import {
   needsGatewayCheck,
   type CheckableOrder,
 } from "../lib/assistant/payment-check";
+import { canAssistantMarkPaid } from "../lib/assistant/rules";
 
 const read = (file: string) =>
   readFileSync(path.join(__dirname, "..", file), "utf8");
@@ -142,6 +143,56 @@ describe("vérification du paiement avant relance", () => {
   });
 });
 
+describe("qui peut noter qu'un client a payé", () => {
+  const NOW = new Date("2026-12-12T12:00:00Z");
+  const order = (over: {
+    status?: string;
+    createdById?: string | null;
+    at?: string;
+  }) => ({
+    status: over.status ?? "EN_ATTENTE",
+    createdById: over.createdById === undefined ? null : over.createdById,
+    createdAt: new Date(over.at ?? "2026-12-12T09:00:00Z"),
+  });
+  const can = (o: ReturnType<typeof order>) =>
+    canAssistantMarkPaid(o, "alex", NOW);
+
+  it("sa propre commande : tout de suite, sans attendre une heure ni être dans la liste", () => {
+    assert.equal(
+      can(order({ createdById: "alex", at: "2026-12-12T11:59:00Z" })),
+      true,
+    );
+    assert.equal(can(order({ createdById: "alex", status: "ECHOUE" })), true);
+    // même ancienne (avant le premier jour visible) : c'est sa vente
+    assert.equal(
+      can(order({ createdById: "alex", at: "2026-12-01T10:00:00Z" })),
+      true,
+    );
+  });
+
+  it("jamais une commande déjà payée, annulée ou remboursée, même la sienne", () => {
+    for (const status of ["PAYE", "ANNULE", "REMBOURSE"]) {
+      assert.equal(can(order({ createdById: "alex", status })), false, status);
+      assert.equal(can(order({ status })), false, status);
+    }
+  });
+
+  it("la commande d'un autre : seulement si elle est dans sa liste « À relancer »", () => {
+    assert.equal(can(order({})), true);
+    assert.equal(can(order({ createdById: "proprietaire" })), true);
+    assert.equal(
+      can(order({ at: "2026-12-12T11:30:00Z" })),
+      false,
+      "moins d'une heure",
+    );
+    assert.equal(
+      can(order({ at: "2026-12-09T12:00:00Z" })),
+      false,
+      "avant le premier jour visible",
+    );
+  });
+});
+
 describe("page « À relancer » et menu (lecture du code)", () => {
   it("la page vérifie auprès de SasPay avant d'afficher ; le menu reste rapide (sans appel réseau)", () => {
     const page = read("app/assistant/relances/page.tsx");
@@ -192,13 +243,21 @@ describe("« Le client a payé » (lecture du code)", () => {
     assert.match(source, /from "@\/lib\/assistant\/follow-up-order"/);
   });
 
-  it("ne touche qu'une commande de SA liste (même règle que les relances, premier jour visible compris)", () => {
-    assert.match(body, /await followUpOrder\(/);
-    assert.match(body, /Cette commande n'est plus à relancer/);
+  it("ne touche qu'une commande qu'il a créée ou de sa liste (règle pure canAssistantMarkPaid)", () => {
+    assert.match(
+      body,
+      /await payableOrder\(text\(formData, "orderId"\), assistant\.id\)/,
+    );
+    assert.match(body, /ne peut plus être validée/);
+    const loader = read("lib/assistant/follow-up-order.ts");
+    assert.match(
+      loader,
+      /canAssistantMarkPaid\(order, assistantId, new Date\(\)\)/,
+    );
   });
 
-  it("refuse les commandes que l'assistant a créées lui-même (le propriétaire les valide : sa commission en dépend)", () => {
-    assert.match(body, /order\.createdById === assistant\.id/);
+  it("l'assistant valide aussi les commandes qu'il a créées : le client paie avec lui", () => {
+    assert.doesNotMatch(body, /createdById === assistant\.id/);
   });
 
   it("exige un motif, interroge SasPay AVANT de valider, annule la session ouverte (pas de double paiement)", () => {
@@ -223,9 +282,16 @@ describe("« Le client a payé » (lecture du code)", () => {
     assert.match(body, /"order\.assistant_paid"/);
   });
 
-  it("le bouton est masqué sur les commandes de l'assistant et demande un motif", () => {
+  it("le bouton est proposé dans « À relancer » et sur ses propres commandes, et demande un motif", () => {
     const cards = read("components/assistant/order-cards.tsx");
-    assert.match(cards, /row\.createdById !== assistantId/);
+    assert.match(
+      cards,
+      /chaseActions \|\|\s*\(assistantId && row\.createdById === assistantId\)/,
+    );
+    assert.match(
+      read("app/assistant/commandes/page.tsx"),
+      /assistantId=\{assistant\.id\}/,
+    );
     assert.match(cards, /action=\{markClientPaidAction\}/);
     assert.match(cards, /reasonRequired: true/);
   });

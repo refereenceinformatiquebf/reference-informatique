@@ -7,7 +7,7 @@ import { done, fail, type ActionResult } from "@/lib/admin/action";
 import { markOrderPaid } from "@/lib/orders";
 import { cancelSaspaySession } from "@/lib/payments/saspay";
 import { syncSaspayOrder } from "@/lib/payments/saspay-sync";
-import { followUpOrder } from "@/lib/assistant/follow-up-order";
+import { payableOrder } from "@/lib/assistant/follow-up-order";
 
 /**
  * Seule action de l'assistant qui touche à un paiement, volontairement seule dans son fichier : les
@@ -27,26 +27,26 @@ function refresh(orderId: string) {
 }
 
 /**
- * « Le client a payé » : l'assistant note qu'un client de sa liste a réglé (Mobile Money direct,
- * espèces…) alors que la commande est restée « en attente ».
+ * « Le client a payé » : l'assistant note qu'un client a réglé (Mobile Money direct, espèces…)
+ * alors que la commande est restée « en attente ». Y compris pour une commande qu'il a créée
+ * lui-même : quand le client paie avec lui, c'est lui qui valide (décision du propriétaire).
  *
- * Garde-fous : commande de SA liste seulement (même règle que les relances) ; SasPay est interrogé
- * d'abord (si le client a en réalité payé en ligne, aucune validation manuelle) ; la session de
- * paiement encore ouverte est annulée (le client ne peut pas payer deux fois) ; un motif est
- * obligatoire et reste dans l'historique de la commande, avec le nom de l'assistant. Une commande
- * créée PAR l'assistant lui-même reste validée par le propriétaire (sinon il validerait ses propres
- * ventes, sur lesquelles repose sa commission). Le propriétaire reçoit l'alerte « commande payée ».
+ * Garde-fous : une commande qu'il a créée, ou une de sa liste « À relancer », encore impayée ;
+ * SasPay est interrogé d'abord (si le client a en réalité payé en ligne, aucune validation manuelle) ;
+ * la session de paiement encore ouverte est annulée (le client ne peut pas payer deux fois) ; un
+ * motif est obligatoire. Le propriétaire reste informé de tout : il reçoit l'alerte « commande
+ * payée », et l'historique de la commande comme le journal d'audit gardent le nom de l'assistant et
+ * le motif (ces ventes comptent dans sa commission).
  */
 export async function markClientPaidAction(
   _state: ActionResult,
   formData: FormData,
 ): Promise<ActionResult> {
   const assistant = await requireAssistant();
-  const order = await followUpOrder(text(formData, "orderId"));
-  if (!order) return fail("Cette commande n'est plus à relancer.");
-  if (order.createdById === assistant.id) {
+  const order = await payableOrder(text(formData, "orderId"), assistant.id);
+  if (!order) {
     return fail(
-      "Le propriétaire valide le paiement des commandes que vous avez créées vous-même.",
+      "Cette commande ne peut plus être validée (déjà payée, annulée, ou absente de votre liste).",
     );
   }
   const reason = text(formData, "reason").replace(/\s+/g, " ").trim();

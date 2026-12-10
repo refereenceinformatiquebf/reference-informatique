@@ -117,8 +117,9 @@ const assistantOrderSchema = z.object({
 });
 
 /**
- * Crée une commande manuelle EN ATTENTE DE PAIEMENT. L'assistant ne valide jamais un
- * paiement ; la commande ne notifie pas le propriétaire (voir lib/manual-order.ts).
+ * Crée une commande manuelle EN ATTENTE DE PAIEMENT : elle n'est jamais créée déjà payée. Quand le
+ * client paie, l'assistant le note ensuite avec « Le client a payé » (payment.ts). La création ne
+ * notifie pas le propriétaire (voir lib/manual-order.ts) ; la validation du paiement, si.
  */
 export async function createAssistantOrderAction(
   _state: AssistantOrderState,

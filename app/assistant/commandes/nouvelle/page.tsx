@@ -15,7 +15,7 @@ export default async function NewAssistantOrderPage() {
       <AdminHeader
         back={{ href: "/assistant/commandes", label: "Mes commandes" }}
         title="Nouvelle commande"
-        subtitle="Pour un client qui paie en direct. La commande reste « en attente de paiement » : le propriétaire valide le paiement reçu. Le client ne reçoit aucun message à la création."
+        subtitle="Pour un client qui paie en direct. La commande reste « en attente de paiement » : dès qu'il vous a payé, cliquez sur « Le client a payé » dans « Mes commandes ». Le client ne reçoit aucun message à la création."
       />
       <Panel className="max-w-3xl">
         <AssistantOrderForm

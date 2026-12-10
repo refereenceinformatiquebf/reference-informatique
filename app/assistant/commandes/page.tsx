@@ -44,13 +44,14 @@ export default async function AssistantOrdersPage({
           role="status"
           className="bg-success-bg text-success-text mb-5 rounded-md px-4 py-3 text-sm"
         >
-          Commande {cree} créée. Elle attend le paiement du client : relancez-le
-          sur WhatsApp ci-dessous.
+          Commande {cree} créée. Elle attend le paiement du client : dès
+          qu&apos;il vous a payé, cliquez sur « Le client a payé » ci-dessous.
         </p>
       ) : null}
       <OrderCards
         rows={rows}
         chaseActions={false}
+        assistantId={assistant.id}
         empty={{
           title: "Aucune commande créée",
           description:

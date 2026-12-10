@@ -60,6 +60,23 @@ export function isFollowUpDue(
   return created > newerThan.getTime() && created <= olderThan.getTime();
 }
 
+/**
+ * L'assistant peut-il noter que le client a payé cette commande ? Seulement si elle est encore
+ * impayée, ET :
+ *  - c'est lui qui l'a créée (le client paie avec lui : tout de suite, sans attendre une heure) ;
+ *  - ou elle est dans sa liste « À relancer ».
+ */
+export function canAssistantMarkPaid(
+  order: { status: string; createdAt: Date; createdById: string | null },
+  assistantId: string,
+  now: Date,
+): boolean {
+  if (!(FOLLOW_UP_STATUSES as readonly string[]).includes(order.status)) {
+    return false;
+  }
+  return order.createdById === assistantId || isFollowUpDue(order, now);
+}
+
 export type ChaseInfo = { at: Date; by: string } | null;
 
 /**

@@ -78,6 +78,7 @@ const MINE: AssistantOrderRow[] = [
     id: "a1",
     ref: "A1B2C3D4",
     status: "EN_ATTENTE",
+    createdById: "assistant-demo",
     canEmailReminder: false,
   },
   {
@@ -85,7 +86,7 @@ const MINE: AssistantOrderRow[] = [
     id: "a2",
     ref: "E5F6A7B8",
     status: "PAYE",
-    createdById: null,
+    createdById: "assistant-demo",
     whatsappUrl: null,
     lastChase: null,
     canEmailReminder: false,
@@ -151,6 +152,7 @@ export default async function AssistantFixturePage({
           <OrderCards
             rows={MINE}
             chaseActions={false}
+            assistantId="assistant-demo"
             now={NOW}
             empty={{ title: "Aucune commande créée", description: "" }}
           />
@@ -160,7 +162,7 @@ export default async function AssistantFixturePage({
           <AdminHeader
             back={{ href: "?vue=commandes", label: "Mes commandes" }}
             title="Nouvelle commande"
-            subtitle="Pour un client qui paie en direct. La commande reste « en attente de paiement » : le propriétaire valide le paiement reçu."
+            subtitle="Pour un client qui paie en direct. La commande reste « en attente de paiement » : dès qu'il vous a payé, cliquez sur « Le client a payé » dans « Mes commandes »."
           />
           <Panel className="max-w-3xl">
             <AssistantOrderForm products={PRODUCTS} />

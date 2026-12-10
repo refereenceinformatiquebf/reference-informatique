@@ -31,11 +31,12 @@ export function AddAssistantForm() {
     >
       <p className="text-ink-soft text-sm leading-relaxed">
         L&apos;assistant voit uniquement les commandes à relancer et celles
-        qu&apos;il crée lui-même. Il ne valide aucun paiement et ne voit ni les
-        ventes, ni les clients, ni les statistiques. Si la personne n&apos;a pas
-        de compte, il est créé : elle se connecte ensuite avec cette adresse
-        (lien reçu par e-mail). Un assistant n&apos;a plus accès à son propre
-        espace client : utilisez une adresse dédiée au travail.
+        qu&apos;il crée lui-même. Il peut noter qu&apos;un client l&apos;a payé
+        (vous êtes prévenu, avec le motif), mais il ne voit ni les ventes, ni
+        les clients, ni les statistiques. Si la personne n&apos;a pas de compte,
+        il est créé : elle se connecte ensuite avec cette adresse (lien reçu par
+        e-mail). Un assistant n&apos;a plus accès à son propre espace client :
+        utilisez une adresse dédiée au travail.
       </p>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">

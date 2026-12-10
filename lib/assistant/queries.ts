@@ -31,7 +31,7 @@ export type AssistantOrderRow = {
   amount: number;
   status: "EN_ATTENTE" | "PAYE" | "ECHOUE" | "ANNULE" | "REMBOURSE";
   createdAt: Date;
-  /** Qui a créé la commande (une commande manuelle) : le propriétaire valide celles de l'assistant lui-même. */
+  /** Qui a créé la commande (une commande manuelle) : l'assistant peut valider le paiement des siennes tout de suite. */
   createdById: string | null;
   /** Lien WhatsApp vers le client avec le message de relance complet, si on a son numéro. */
   whatsappUrl: string | null;
