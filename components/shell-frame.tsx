@@ -3,11 +3,13 @@
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { isFocusPath } from "@/lib/focus";
+import { hasOwnFrame } from "@/lib/own-frame";
 
 /**
  * Cadre des pages : en-tête public, contenu, pied de page — sauf dans
- * l'administration, qui a son propre cadre (menu latéral) et ne montre ni
- * l'en-tête ni le pied de page du site.
+ * l'administration et l'espace de l'assistant, qui ont leur propre cadre
+ * (menu latéral + barre supérieure) et ne montrent ni l'en-tête ni le pied
+ * de page du site (voir lib/own-frame.ts).
  *
  * Pages sans distraction (lib/focus.ts : pages de vente et formulaire de
  * commande) : ni bandeau d'annonce ni pied de page. L'en-tête, lui, se
@@ -26,12 +28,8 @@ export function ShellFrame({
 }) {
   const pathname = usePathname();
   const focus = isFocusPath(pathname);
-  // /dev/admin-* : fixtures de l'administration (hors production).
-  if (
-    pathname === "/admin" ||
-    pathname.startsWith("/admin/") ||
-    pathname.startsWith("/dev/admin-")
-  ) {
+  // Administration ET espace de l'assistant : leur propre cadre, jamais deux en-têtes.
+  if (hasOwnFrame(pathname)) {
     return <>{children}</>;
   }
 
