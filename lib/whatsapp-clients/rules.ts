@@ -39,6 +39,7 @@ export const EVENT = {
   RECEIPT_SENT: "RECU_ENVOYE",
   ARCHIVED: "ARCHIVE",
   RESTORED: "RESTAURE",
+  STOCK_SENT: "LICENCE_ENVOYEE",
 } as const;
 export type EventType = (typeof EVENT)[keyof typeof EVENT];
 
@@ -51,6 +52,7 @@ export const EVENT_LABELS: Record<EventType, string> = {
   RECU_ENVOYE: "Reçu envoyé par e-mail",
   ARCHIVE: "Fiche archivée",
   RESTAURE: "Fiche rétablie",
+  LICENCE_ENVOYEE: "Licence ou code envoyé",
 };
 
 export function eventLabel(type: string): string {

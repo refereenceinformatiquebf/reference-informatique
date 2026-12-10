@@ -45,15 +45,19 @@ model Profile {
   internalNote String?  @map("internal_note") @db.Text
   createdAt    DateTime @default(now()) @map("created_at")
 
-  orders          Order[]          @relation("OrderOwner")
+  orders            Order[]            @relation("OrderOwner")
   // Commandes manuelles créées PAR ce profil (administrateur ou assistant).
-  createdOrders   Order[]          @relation("OrderCreatedBy")
-  quoteRequests   QuoteRequest[]
-  access          Access[]
-  progress        Progress[]
-  attestations    Attestation[]
+  createdOrders     Order[]            @relation("OrderCreatedBy")
+  quoteRequests     QuoteRequest[]
+  access            Access[]
+  progress          Progress[]
+  attestations      Attestation[]
   // Clients WhatsApp enregistrés PAR ce profil (assistant ou administrateur).
-  whatsappClients WhatsappClient[] @relation("WhatsappClientCreatedBy")
+  whatsappClients   WhatsappClient[]   @relation("WhatsappClientCreatedBy")
+  // Licences et codes envoyés PAR ce profil, taux de commission et versements (assistant).
+  stockSent         StockItem[]        @relation("StockSentBy")
+  commissionRates   CommissionRate[]
+  commissionPayouts CommissionPayout[]
 
   @@map("profiles")
 }
@@ -671,7 +675,8 @@ model WhatsappClient {
   createdAt         DateTime  @default(now()) @map("created_at")
   updatedAt         DateTime  @updatedAt @map("updated_at")
 
-  events WhatsappClientEvent[]
+  events     WhatsappClientEvent[]
+  stockItems StockItem[]
 
   @@index([createdById, createdAt])
   @@index([phone])
@@ -693,4 +698,83 @@ model WhatsappClientEvent {
   @@index([clientId, createdAt])
   @@index([type, createdAt])
   @@map("whatsapp_client_events")
+}
+
+enum StockKind {
+  /// Code d'activation à 4 chiffres, saisi par le client sur le site d'activation d'Expert du Numérique.
+  CODE_4
+  LICENCE_EN_LIGNE
+  LICENCE_HORS_LIGNE
+}
+
+enum StockStatus {
+  DISPONIBLE
+  ENVOYE
+  /// Retiré du stock par le propriétaire (défectueux, périmé…), avec un motif.
+  RETIRE
+}
+
+/// Licence ou code remis par l'assistant à un client. Valeur unique par type ; le tirage est atomique
+/// (voir lib/stock/server.ts). La valeur n'est jamais écrite dans un historique ni un journal.
+model StockItem {
+  id               String          @id @default(uuid()) @db.Uuid
+  kind             StockKind
+  value            String
+  /// Lot d'origine (« Lot mixte 2 »), pour s'y retrouver avec les fichiers PDF.
+  lot              String?
+  status           StockStatus     @default(DISPONIBLE)
+  receivedAt       DateTime        @default(now()) @map("received_at")
+  sentAt           DateTime?       @map("sent_at")
+  sentById         String?         @map("sent_by_id") @db.Uuid
+  sentBy           Profile?        @relation("StockSentBy", fields: [sentById], references: [id], onDelete: SetNull)
+  sentByLabel      String?         @map("sent_by_label")
+  clientName       String?         @map("client_name")
+  clientPhone      String?         @map("client_phone")
+  whatsappClientId String?         @map("whatsapp_client_id") @db.Uuid
+  whatsappClient   WhatsappClient? @relation(fields: [whatsappClientId], references: [id], onDelete: SetNull)
+  note             String?         @db.Text
+  withdrawnAt      DateTime?       @map("withdrawn_at")
+  withdrawReason   String?         @map("withdraw_reason") @db.Text
+  updatedAt        DateTime        @updatedAt @map("updated_at")
+
+  @@unique([kind, value])
+  @@index([kind, status, receivedAt])
+  @@index([sentById, sentAt])
+  @@index([whatsappClientId])
+  @@map("assistant_stock_items")
+}
+
+/// Taux de commission d'un assistant, en points de base (4000 = 40 %), à partir d'une date. Un changement
+/// de taux ajoute une ligne : le passé n'est jamais réécrit.
+model CommissionRate {
+  id             String   @id @default(uuid()) @db.Uuid
+  assistantId    String   @map("assistant_id") @db.Uuid
+  assistant      Profile  @relation(fields: [assistantId], references: [id], onDelete: Restrict)
+  rateBp         Int      @map("rate_bp")
+  effectiveFrom  DateTime @map("effective_from") @db.Date
+  createdByLabel String?  @map("created_by_label")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@unique([assistantId, effectiveFrom])
+  @@map("assistant_commission_rates")
+}
+
+/// Versement de commission fait par le propriétaire. Jamais supprimé : on l'annule avec un motif.
+model CommissionPayout {
+  id             String    @id @default(uuid()) @db.Uuid
+  assistantId    String    @map("assistant_id") @db.Uuid
+  assistant      Profile   @relation(fields: [assistantId], references: [id], onDelete: Restrict)
+  /// F CFA.
+  amount         Int
+  paidOn         DateTime  @map("paid_on") @db.Date
+  method         String?
+  note           String?   @db.Text
+  createdByLabel String?   @map("created_by_label")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  voidedAt       DateTime? @map("voided_at")
+  voidReason     String?   @map("void_reason") @db.Text
+  voidedByLabel  String?   @map("voided_by_label")
+
+  @@index([assistantId, paidOn])
+  @@map("assistant_commission_payouts")
 }
