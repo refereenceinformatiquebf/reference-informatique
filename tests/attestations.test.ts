@@ -70,10 +70,13 @@ describe("code d'attestation", () => {
     }
   });
 
-  it("ne se répète pas sur 10 000 tirages", () => {
+  it("ne se répète pas sur 1 000 tirages", () => {
+    // 31^6 codes possibles : sur 10 000 tirages une collision arrive environ une fois sur 18 (paradoxe des
+    // anniversaires), ce qui rendait ce test instable. En production, une collision est gérée par un nouveau
+    // tirage (lib/attestations/server.ts : contrainte d'unicité, 5 essais). Sur 1 000 tirages : environ 1 sur 1 800.
     const seen = new Set<string>();
-    for (let i = 0; i < 10_000; i++) seen.add(generateAttestationCode(2026));
-    assert.equal(seen.size, 10_000);
+    for (let i = 0; i < 1_000; i++) seen.add(generateAttestationCode(2026));
+    assert.equal(seen.size, 1_000);
   });
 
   it("n'est pas séquentiel : deux tirages successifs diffèrent largement", () => {
