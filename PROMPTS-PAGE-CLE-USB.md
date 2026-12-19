@@ -56,7 +56,7 @@ Cible : `C:\reference-informatique\reference-informatique-v2`, adresse `/cle-for
 Encore ouverts (à décider par le propriétaire) :
 
 - **Délai et coût de l'expédition hors Ouagadougou** : non donnés. La page dit « expédition gratuite » (comme sur l'affiche) et « nous vous indiquons le délai sur WhatsApp ». Aucun délai n'est promis.
-- **Affiche** : « 32 Giga » corrigé en « 64 Giga » le 19 déc., à sa demande (image `public/produits/cles/cle-formations-completes.jpg`).
+- **Affiche** : corrigée le 19 déc., à sa demande (64 Giga, EXCEL, meilleurs, Développer, +1700 clients) : `public/produits/cles/cle-formations-completes.jpg`.
 - **Autres textes du site** (CGV, FAQ générale, e-mails, fiche du catalogue `keys.ts`) disent encore « 24 à 48 h partout » : à aligner avec la règle livraison / expédition si le propriétaire confirme.
 - **Essai réel** : une commande d'essai à Ouagadougou (livraison) et un paiement en ligne réel n'ont pas été faits par l'équipe de développement ; à faire depuis un téléphone au Burkina, puis « Annuler la commande » dans l'administration.
 
