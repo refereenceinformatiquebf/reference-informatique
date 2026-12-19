@@ -31,7 +31,7 @@ import { trackingUrlFor } from "@/lib/checkout/access";
 import { sendMetaPurchaseEvent } from "@/lib/meta-capi";
 import { SITE } from "@/lib/site";
 import { isPlaceholderEmail } from "@/lib/checkout/placeholder-email";
-import { isTestOrderNote, keyNoteSummary } from "@/lib/key-order/rules";
+import { keyNoteSummary } from "@/lib/key-order/rules";
 
 /* ----------------------------- Historique ----------------------------- */
 
@@ -469,20 +469,18 @@ async function notifyPaymentConfirmed(orderId: string) {
     // eventId = order.id, identique a celui deja passe cote navigateur
     // (app/commande/retour/page.tsx, <MetaEvent name="Purchase" eventId={order.id} .../>)
     // pour que Meta deduplique les deux envois plutot que de compter l'achat deux fois.
-    isTestOrderNote(order.internalNote)
-      ? Promise.resolve()
-      : sendMetaPurchaseEvent({
-          eventId: order.id,
-          value: order.amount,
-          contentIds: [product.slug],
-          email,
-          phone: order.profile.phone ?? shipping?.phone ?? null,
-          eventSourceUrl: `${SITE.url}/commande/retour?order=${order.id}`,
-          clientIp: order.clientIp,
-          userAgent: order.userAgent,
-          fbp: order.fbp,
-          fbc: order.fbc,
-        }),
+    sendMetaPurchaseEvent({
+      eventId: order.id,
+      value: order.amount,
+      contentIds: [product.slug],
+      email,
+      phone: order.profile.phone ?? shipping?.phone ?? null,
+      eventSourceUrl: `${SITE.url}/commande/retour?order=${order.id}`,
+      clientIp: order.clientIp,
+      userAgent: order.userAgent,
+      fbp: order.fbp,
+      fbc: order.fbc,
+    }),
   ];
   if (email) {
     tasks.push(

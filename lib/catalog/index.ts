@@ -22,9 +22,9 @@ export { PRODUCT_KINDS, PRODUCT_KIND_ORDER } from "./kinds";
  * n'est listé et achetable que depuis ces pays. Toute liste, tout plan de site
  * et toute action de commande doivent passer par `isProductAvailable` — jamais
  * lire `ALL_PRODUCTS` directement pour l'afficher à un visiteur. Exception
- * voulue : la FICHE d'un produit réservé s'ouvre par son lien direct depuis
- * n'importe quel pays (publicité, WhatsApp), sans bouton de commande et non
- * indexée.
+ * voulue : par son lien direct (publicité, WhatsApp), la page d'un produit
+ * réservé s'ouvre depuis n'importe quel pays, non indexée ; une clé physique
+ * s'y commande aussi (`isOrderableByLink`).
  */
 
 export const ALL_PRODUCTS: Product[] = deepFr([...KEYS, ...PRODUCTS]).sort(
@@ -47,6 +47,20 @@ export function isProductAvailable(
 ) {
   if (!product.restrictedTo || product.restrictedTo.length === 0) return true;
   return country !== null && product.restrictedTo.includes(country);
+}
+
+/**
+ * Depuis son lien direct, une clé physique se commande de n'importe quel pays : un proche à l'étranger
+ * paie, la clé est livrée au Burkina Faso. Elle reste absente des listes et du plan du site hors du
+ * Burkina (`isProductAvailable`). Les autres produits gardent leur restriction de pays.
+ */
+export function isOrderableByLink(
+  product: Pick<Product, "restrictedTo" | "delivery">,
+  country: CountryCode | null,
+) {
+  return (
+    product.delivery === "cle-physique" || isProductAvailable(product, country)
+  );
 }
 
 /** Produits visibles par un visiteur de ce pays. */

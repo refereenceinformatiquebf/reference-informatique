@@ -21,14 +21,20 @@ export const SECOND_WHATSAPP = {
 export const HERO = {
   eyebrow: "Clé USB VIP · 64 Go · 11 formations",
   title:
-    "Excel, Word, PowerPoint, IA, anglais : 11 formations sur une seule clé USB.",
-  lead: "Vous la branchez, vous lancez une vidéo, vous apprenez : sans internet, à votre rythme, du niveau débutant au niveau avancé. Livraison gratuite partout au Burkina Faso.",
+    "Excel avancé, Word, PowerPoint, IA, anglais : 11 formations sur une seule clé USB.",
+  lead: "Tableaux de bord, tableaux croisés dynamiques, documents et présentations soignés : vous apprenez à le faire vous-même, comme un professionnel. Vous branchez la clé, vous lancez une vidéo, sans internet et à votre rythme.",
   cta: "Je commande ma clé",
   /** Sous le bouton : ce qui se passe selon la ville (la livraison est gratuite partout). */
   bullets: [
     "Livraison gratuite partout au Burkina Faso",
     "À Ouagadougou : payez à la livraison, ou en ligne si vous préférez",
     "Autres villes : expédition gratuite après paiement en ligne",
+  ],
+  /** Les mêmes, pour un visiteur à l'étranger : il commande pour un proche et paie en ligne. */
+  bulletsAbroad: [
+    "Vous payez en ligne, votre proche reçoit la clé",
+    "Livraison gratuite partout au Burkina Faso",
+    "À Ouagadougou nous livrons, dans les autres villes nous expédions",
   ],
 };
 
@@ -38,6 +44,10 @@ export const PAYMENT = {
   delivery: "Payer à la livraison",
   deliveryHint:
     "Vous ne payez rien maintenant : vous réglez à la réception de votre clé.",
+  deliveryHintRelative:
+    "Rien à payer maintenant : la personne qui reçoit la clé règle à la réception.",
+  abroad:
+    "Vous commandez depuis l'étranger : le paiement se fait en ligne et la clé est remise à la personne de votre choix au Burkina Faso.",
   online: "Payer maintenant en ligne",
   onlineHint:
     "Vous serez redirigé vers une page de paiement sécurisée : Mobile Money ou carte bancaire.",
@@ -49,6 +59,7 @@ export const PAYMENT = {
   emailOptional: "E-mail (facultatif)",
   totalNow: "À payer maintenant",
   totalDelivery: "À payer à la livraison",
+  totalRelative: "À payer à la réception",
 };
 
 export const STATS: { value: string; label: string }[] = [
@@ -96,31 +107,59 @@ export const SOLUTION = {
 
 export const MODULES = {
   eyebrow: "Ce que contient votre clé",
-  title: "11 formations, quatre familles",
-  lead: "Les formations commencent à zéro et montent jusqu'au niveau avancé. Vous choisissez par où commencer.",
+  title: "Ce que vous allez gagner, formation par formation",
+  lead: "11 formations qui commencent à zéro et montent jusqu'au niveau avancé. Vous choisissez par où commencer.",
 };
 
-/** Ce que l'on saura faire, module par module (clé = nom exact dans le catalogue). */
+/** Le module que les clients regardent en premier : mis en avant au-dessus de la liste. */
+export const EXCEL = {
+  eyebrow: "Excel avancé",
+  title: "Sur Excel, vous n'allez plus tâtonner",
+  lead: "Avec cette formation, vous êtes à l'aise pour le faire vous-même, et de façon professionnelle.",
+  gains: [
+    {
+      title: "Des tableaux de bord clairs",
+      text: "Vos chiffres se lisent d'un coup d'œil. Votre chef, votre client ou votre associé comprend tout de suite.",
+    },
+    {
+      title: "Les tableaux croisés dynamiques",
+      text: "Des centaines de lignes résumées en quelques clics, là où vous passiez la journée à compter.",
+    },
+    {
+      title: "Les calculs et les formules",
+      text: "Vous écrivez la bonne formule au bon endroit, et Excel fait le travail à votre place.",
+    },
+    {
+      title: "Les macros et les analyses",
+      text: "Vous automatisez les tâches qui reviennent chaque semaine et vous gagnez des heures.",
+    },
+  ],
+};
+
+/** Ce que la personne gagne, module par module (clé = nom exact dans le catalogue). */
 export const MODULE_OUTCOMES: Record<string, string> = {
-  "Excel simple": "Saisir, calculer et présenter vos données sans vous perdre.",
+  "Excel simple":
+    "Vous saisissez, calculez et présentez vos chiffres proprement : caisse, stock, notes ou budget, sans calculatrice à côté.",
   "Excel avancé":
-    "Formules, tableaux croisés dynamiques, macros et analyses : le niveau que les employeurs recherchent.",
+    "Vous maîtrisez les calculs, les tableaux croisés dynamiques et les tableaux de bord. Vous le faites vous-même, de façon professionnelle, sans chercher à tâtons à chaque fois.",
   "Word de A à Z":
-    "Rédiger, mettre en page et envoyer des documents soignés, avec styles et publipostage.",
+    "Vos lettres, rapports, CV et mémoires sont propres dès le premier essai. Plus de soirée perdue à remettre une page en ordre.",
   "PowerPoint de A à Z":
-    "Construire des présentations professionnelles, claires et percutantes.",
+    "Vous présentez avec assurance : des diapositives claires qui retiennent l'attention devant un jury, un chef ou un client.",
   "Intelligence artificielle":
-    "Comprendre l'IA et l'utiliser dès demain dans votre travail.",
-  ChatGPT: "Écrire de bons prompts et automatiser vos tâches répétitives.",
+    "Vous prenez une longueur d'avance : vous savez confier à l'IA une partie de votre travail et vous gagnez du temps chaque jour.",
+  ChatGPT:
+    "Vous savez quoi lui demander pour obtenir une réponse vraiment utile : lettres, idées, résumés et plans en quelques minutes.",
   "Marketing digital et business en ligne":
-    "Trouver des clients et vendre sur internet.",
-  Anglais: "Progresser en anglais, du niveau débutant au niveau avancé.",
+    "Vous savez trouver des clients et vendre sur internet, pour faire grandir votre activité ou lancer la vôtre.",
+  Anglais:
+    "Vous comprenez mieux et vous osez parler : un vrai plus pour un emploi, un concours, un voyage ou un client étranger.",
   "100 meilleurs livres PDF pour entreprendre":
-    "Développer votre leadership et vos compétences, livre après livre.",
+    "Vous avez toute une bibliothèque sous la main pour penser, décider et diriger comme un entrepreneur.",
   "Infographie et design avec Canva":
-    "Créer des affiches, des visuels et des documents soignés sans être graphiste.",
+    "Vous créez vous-même vos affiches et vos visuels, sans payer un graphiste à chaque publication.",
   "Montage vidéo avec CapCut":
-    "Monter des vidéos professionnelles, du premier plan à la vidéo finale.",
+    "Vous montez vous-même des vidéos qui retiennent l'attention, pour votre activité, vos réseaux ou vos clients.",
 };
 
 /** Pastille de chaque module : lettre(s) et couleur (reconnaissables d'un coup d'œil). */
@@ -227,13 +266,14 @@ export const KNOW = {
     "Elle se branche sur un ordinateur Windows ou Mac.",
     "La livraison est gratuite, et uniquement au Burkina Faso : livraison à Ouagadougou, expédition vers les autres villes.",
     "À Ouagadougou, vous pouvez payer à la livraison. Dans les autres villes, la clé est expédiée une fois le paiement en ligne effectué.",
+    "Vous êtes à l'étranger ? Vous pouvez commander pour un proche au Burkina Faso, en payant en ligne.",
   ],
 };
 
 export const FORM = {
   eyebrow: "Commander",
   title: "Commandez votre clé en une minute",
-  lead: "Choisissez votre ville. À Ouagadougou, nous vous livrons et vous pouvez payer à la livraison. Dans les autres villes, nous expédions la clé après votre paiement en ligne. Nous vous contactons ensuite sur WhatsApp pour tout confirmer.",
+  lead: "Pour vous ou pour un proche. À Ouagadougou, nous livrons ; dans les autres villes, nous expédions la clé après le paiement en ligne. Nous vous contactons ensuite sur WhatsApp pour tout confirmer.",
   submit: "Je commande ma clé",
   legal:
     "En commandant, vous acceptez nos conditions générales de vente. Vos informations ne servent qu'à vous livrer.",
@@ -245,9 +285,10 @@ export const FINAL = {
   cta: "Je commande ma clé",
 };
 
-export const ABROAD = {
-  title: "Cette offre est réservée au Burkina Faso",
-  text: "La clé est livrée uniquement au Burkina Faso, et le formulaire de commande n'est proposé qu'aux visiteurs qui s'y trouvent. Si vous avez une question, vous pouvez nous écrire sur WhatsApp.",
+/** Affiché aux visiteurs hors du Burkina Faso : ils commandent pour un proche. */
+export const DIASPORA = {
+  title: "Vous êtes hors du Burkina Faso ?",
+  text: "Commandez pour un proche : vous payez en ligne, nous lui remettons la clé au Burkina Faso.",
 };
 
 /**
@@ -273,7 +314,7 @@ export const PAGE_FAQ: Faq[] = [
   {
     question: "Je suis hors du Burkina Faso, puis-je commander ?",
     answer:
-      "Pas pour le moment : la clé est livrée uniquement au Burkina Faso.",
+      "Oui, pour une personne au Burkina Faso. Vous indiquez son nom, son numéro et son lieu de livraison, vous payez en ligne, et nous lui remettons la clé.",
   },
 ];
 
@@ -282,6 +323,13 @@ export const THANKS = {
   title: (firstName: string) =>
     `Merci ${firstName}, votre commande est enregistrée`,
   lead: "Vous payez à la réception de votre clé. Nous vous écrivons sur WhatsApp pour confirmer votre livraison : gardez votre téléphone à portée de main.",
+  leadRelative: (recipient: string) =>
+    `La clé sera remise à ${recipient}, qui paie à la réception. Nous vous écrivons sur WhatsApp pour confirmer la livraison.`,
+  nextRelative: (recipient: string) => [
+    "Nous vous écrivons sur WhatsApp pour confirmer l'adresse et le jour de livraison.",
+    `Nous livrons gratuitement ${recipient} à Ouagadougou, à domicile ou au bureau.`,
+    `${recipient} paie à la réception de la clé.`,
+  ],
   next: [
     "Nous vous écrivons sur WhatsApp pour confirmer l'adresse et le jour de livraison.",
     "Nous vous livrons gratuitement à Ouagadougou, à domicile ou au bureau.",

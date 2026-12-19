@@ -16,7 +16,7 @@ const DIAL_OPTIONS = AFRICAN_COUNTRIES.map((country) => ({
   value: country,
   label: PHONE_DIAL_CODES[country]
     ? `${country} (${PHONE_DIAL_CODES[country]})`
-    : "Autre pays",
+    : null,
 }));
 
 /** Déduit l'indicatif + le numéro local depuis une valeur brute (profil existant, etc.) */
@@ -47,15 +47,24 @@ export function PhoneInput({
   required,
   placeholder,
   "aria-invalid": ariaInvalid,
+  defaultCountry,
+  otherLabel = "Autre pays",
 }: {
+  /** Intitulé de l'option « hors liste » (plus court là où la place manque). */
+  otherLabel?: string;
   id?: string;
   value: string;
   onChange: (value: string) => void;
   required?: boolean;
   placeholder?: string;
   "aria-invalid"?: boolean;
+  /** Indicatif présélectionné tant qu'aucun numéro n'est saisi (pays du visiteur). */
+  defaultCountry?: AfricanCountry;
 }) {
-  const initial = splitValue(value);
+  const initial =
+    !value && defaultCountry
+      ? { country: defaultCountry, local: "" }
+      : splitValue(value);
   const [country, setCountry] = useState<AfricanCountry>(initial.country);
   const [local, setLocal] = useState(initial.local);
 
@@ -80,7 +89,7 @@ export function PhoneInput({
       >
         {DIAL_OPTIONS.map((opt) => (
           <option key={opt.value} value={opt.value}>
-            {opt.label}
+            {opt.label ?? otherLabel}
           </option>
         ))}
       </Select>

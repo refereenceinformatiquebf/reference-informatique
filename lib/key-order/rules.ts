@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { addDays, dateOf, isDay, type Day } from "@/lib/availability/rules";
+import { canonicalPhone } from "@/lib/phone";
 import { MAX_KEY_QUANTITY } from "@/lib/validations/order";
 import { BF_CITIES, OTHER_CITY, isOuagadougou } from "./city";
 
@@ -33,6 +34,58 @@ export function parseBurkinaPhone(raw: string): string | null {
 /** « +226 70123456 » : le format rangé partout sur le site (lib/phone.ts). */
 export const burkinaPhone = (digits: string) => `+226 ${digits}`;
 
+/**
+ * Numéro WhatsApp de l'acheteur : burkinabè (rendu « +226 70123456 ») ou étranger, avec son indicatif
+ * (« +33 612345678 ») — un proche à l'étranger commande pour quelqu'un au Burkina. Null si inutilisable.
+ */
+export function parseBuyerPhone(raw: string): string | null {
+  const text = raw.trim();
+  const local = parseBurkinaPhone(text);
+  if (local) return burkinaPhone(local);
+  if (!/^(\+|00)/.test(text)) return null;
+  const digits = text.replace(/\D/g, "").replace(/^00/, "");
+  // Un « +226 » de mauvaise longueur est une faute de frappe, pas un numéro étranger.
+  if (digits.startsWith("226") || digits.length < 9 || digits.length > 15) {
+    return null;
+  }
+  return canonicalPhone(`+${digits}`);
+}
+
+export const isBurkinaNumber = (phone: string) => phone.startsWith("+226 ");
+
+/** La personne qui reçoit la clé quand ce n'est pas l'acheteur. */
+export type KeyRecipient = { name: string; phone: string };
+
+type RecipientErrors = Partial<
+  Record<"recipientName" | "recipientPhone", string[]>
+>;
+
+/** Nom et numéro burkinabè de la personne qui reçoit la clé, ou les champs à corriger. */
+export function parseRecipient(
+  rawName: string | undefined,
+  rawPhone: string | undefined,
+):
+  | { ok: true; recipient: KeyRecipient }
+  | { ok: false; errors: RecipientErrors } {
+  // Une ligne de la note de commande : le nom ne doit ni la couper ni l'allonger sans fin.
+  const name = (rawName ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+  const phone = parseBurkinaPhone(rawPhone ?? "");
+  const errors: RecipientErrors = {};
+  if (name.length < 2) {
+    errors.recipientName = [
+      "Indiquez le nom de la personne qui reçoit la clé.",
+    ];
+  }
+  if (phone === null) {
+    errors.recipientPhone = [
+      "Indiquez son numéro au Burkina Faso (8 chiffres, par exemple 70 12 34 56).",
+    ];
+  }
+  return phone === null || errors.recipientName
+    ? { ok: false, errors }
+    : { ok: true, recipient: { name, phone: burkinaPhone(phone) } };
+}
+
 export type DeliveryWish = { kind: "asap" } | { kind: "date"; day: Day };
 
 /** Comment le client paie : à la livraison (Ouagadougou seulement) ou en ligne tout de suite. */
@@ -43,8 +96,10 @@ export type TransportMode = "livraison" | "expedition";
 export type KeyOrderInput = {
   firstName: string;
   lastName: string;
-  /** Huit chiffres, sans indicatif. */
+  /** Numéro WhatsApp de l'acheteur, avec indicatif (« +226 70123456 », « +33 612345678 »). */
   phone: string;
+  /** Renseigné quand la clé est remise à quelqu'un d'autre (obligatoire si l'acheteur est à l'étranger). */
+  recipient: KeyRecipient | null;
   city: string;
   address: string;
   wish: DeliveryWish;
@@ -58,6 +113,8 @@ export type KeyOrderField =
   | "firstName"
   | "lastName"
   | "phone"
+  | "recipientName"
+  | "recipientPhone"
   | "city"
   | "address"
   | "date"
@@ -79,11 +136,16 @@ export function keyOrderSchema(today: Day) {
       phone: z
         .string()
         .trim()
-        .refine((value) => parseBurkinaPhone(value) !== null, {
+        .max(30, { error: "Ce numéro est trop long." })
+        .refine((value) => parseBuyerPhone(value) !== null, {
           error:
-            "Indiquez un numéro WhatsApp du Burkina Faso (8 chiffres, par exemple 70 12 34 56).",
+            "Indiquez votre numéro WhatsApp : 8 chiffres au Burkina Faso, ou avec l'indicatif de votre pays (par exemple +33…).",
         })
-        .transform((value) => parseBurkinaPhone(value) as string),
+        .transform((value) => parseBuyerPhone(value) as string),
+      // « pour moi » ou « pour un proche » : un acheteur à l'étranger commande toujours pour un proche.
+      forWhom: z.enum(["me", "relative"]).default("me"),
+      recipientName: z.string().trim().max(80).optional(),
+      recipientPhone: z.string().trim().max(30).optional(),
       city: z.string().trim().min(2, { error: "Choisissez votre ville." }),
       otherCity: z.string().trim().max(60).optional(),
       address: z
@@ -125,10 +187,27 @@ export function keyOrderSchema(today: Day) {
           message: "Indiquez le nom de votre ville.",
         });
       }
+      const foreign = !isBurkinaNumber(value.phone);
+      if (foreign || value.forWhom === "relative") {
+        const checked = parseRecipient(
+          value.recipientName,
+          value.recipientPhone,
+        );
+        if (!checked.ok) {
+          for (const [path, messages] of Object.entries(checked.errors)) {
+            context.addIssue({
+              code: "custom",
+              path: [path],
+              message: messages[0],
+            });
+          }
+        }
+      }
       // Le paiement en ligne a besoin d'une adresse e-mail (page de paiement et reçu).
       const city =
         value.city === OTHER_CITY ? (value.otherCity ?? "") : value.city;
-      if (decidePayment(city, value.pay) === "online" && value.email === null) {
+      const payment = decidePayment(city, value.pay, foreign);
+      if (payment === "online" && value.email === null) {
         context.addIssue({
           code: "custom",
           path: ["email"],
@@ -152,10 +231,16 @@ export function keyOrderSchema(today: Day) {
         value.city === OTHER_CITY ? (value.otherCity ?? "") : value.city;
       // « ouaga » tapé dans « autre ville » est bien Ouagadougou.
       const city = isOuagadougou(typed) ? "Ouagadougou" : typed;
+      const foreign = !isBurkinaNumber(value.phone);
+      const checked = parseRecipient(value.recipientName, value.recipientPhone);
       return {
         firstName: value.firstName,
         lastName: value.lastName,
         phone: value.phone,
+        recipient:
+          (foreign || value.forWhom === "relative") && checked.ok
+            ? checked.recipient
+            : null,
         city,
         address: value.address,
         wish:
@@ -165,7 +250,7 @@ export function keyOrderSchema(today: Day) {
         quantity: value.quantity,
         email: value.email,
         mode: transportMode(city),
-        payment: decidePayment(city, value.pay),
+        payment: decidePayment(city, value.pay, foreign),
       };
     });
 }
@@ -176,13 +261,17 @@ export const transportMode = (city: string): TransportMode =>
 
 /**
  * Le paiement à la livraison n'existe qu'à Ouagadougou (et c'est le choix par défaut) ; dans toute autre
- * ville, la clé est expédiée une fois le paiement en ligne effectué. Une demande contraire est ignorée.
+ * ville, la clé est expédiée une fois le paiement en ligne effectué. Un acheteur à l'étranger (numéro non
+ * burkinabè) paie toujours en ligne. Une demande contraire est ignorée.
  */
 export function decidePayment(
   city: string,
   choice: PaymentMode | undefined,
+  foreign = false,
 ): PaymentMode {
-  return isOuagadougou(city) && choice !== "online" ? "delivery" : "online";
+  return !foreign && isOuagadougou(city) && choice !== "online"
+    ? "delivery"
+    : "online";
 }
 
 /* ------------------------------- Libellés ------------------------------- */
@@ -250,16 +339,49 @@ export const WISH_NOTE_PREFIX = "Livraison souhaitée : ";
 export const MODE_NOTE_PREFIX = "Mode : ";
 export const wishNote = (wish: DeliveryWish) =>
   `${WISH_NOTE_PREFIX}${wishLabel(wish)}.`;
-/** Ligne ajoutée aux commandes passées par le propriétaire en mode test (lib/auth/test-country.ts). */
-export const TEST_NOTE_LINE = "Commande d'essai (mode test du propriétaire).";
-/** Cette commande a-t-elle été passée en mode test ? (pas d'événement publicitaire pour elle) */
-export const isTestOrderNote = (note: string | null | undefined) =>
-  (note ?? "").split("\n").includes(TEST_NOTE_LINE);
+export const RECIPIENT_NOTE_PREFIX = "Destinataire : ";
+/** « Destinataire : Issa Sawadogo, +226 70123456. » */
+export const recipientNote = (recipient: KeyRecipient) =>
+  `${RECIPIENT_NOTE_PREFIX}${recipient.name}, ${recipient.phone}.`;
+
 export const orderNote = (
-  input: Pick<KeyOrderInput, "wish" | "mode" | "payment" | "city">,
-  test = false,
+  input: Pick<KeyOrderInput, "wish" | "mode" | "payment" | "city"> & {
+    recipient?: KeyRecipient | null;
+  },
 ) =>
-  `${wishNote(input.wish)}\n${MODE_NOTE_PREFIX}${modeLabel(input)}.${test ? `\n${TEST_NOTE_LINE}` : ""}`;
+  [
+    wishNote(input.wish),
+    `${MODE_NOTE_PREFIX}${modeLabel(input)}.`,
+    ...(input.recipient ? [recipientNote(input.recipient)] : []),
+  ].join("\n");
+
+/**
+ * La note d'une commande avec la personne qui reçoit la clé mise à jour (ou retirée) : les autres lignes,
+ * dont celles écrites par l'équipe, sont conservées. Null si la note devient vide.
+ */
+export function withRecipientNote(
+  note: string | null | undefined,
+  recipient: KeyRecipient | null,
+): string | null {
+  const lines = (note ?? "")
+    .split("\n")
+    .filter((line) => !line.startsWith(RECIPIENT_NOTE_PREFIX));
+  if (recipient) lines.push(recipientNote(recipient));
+  return lines.filter(Boolean).join("\n") || null;
+}
+
+/** Relit la personne qui reçoit la clé dans la note d'une commande. */
+export function recipientFromNote(
+  note: string | null | undefined,
+): KeyRecipient | null {
+  const line = note
+    ?.split("\n")
+    .find((item) => item.startsWith(RECIPIENT_NOTE_PREFIX));
+  const match = line
+    ?.slice(RECIPIENT_NOTE_PREFIX.length)
+    .match(/^(.*), (\+[\d ]+)\.$/);
+  return match ? { name: match[1], phone: match[2] } : null;
+}
 
 /** Relit le mode (livraison ou expédition, paiement) dans la note d'une commande. */
 export function modeFromNote(note: string | null | undefined): string | null {
@@ -277,15 +399,14 @@ export function wishFromNote(note: string | null | undefined): string | null {
   return line ? line.slice(WISH_NOTE_PREFIX.length).replace(/\.$/, "") : null;
 }
 
-/** Les lignes « jour voulu », « mode » et « commande d'essai » d'une note de commande, pour l'e-mail à l'équipe ; null s'il n'y en a pas. */
+/** Les lignes « jour voulu », « mode » et « destinataire » d'une note de commande, pour l'e-mail à l'équipe ; null s'il n'y en a pas. */
 export function keyNoteSummary(note: string | null | undefined): string | null {
   const lines = (note ?? "")
     .split("\n")
-    .filter(
-      (line) =>
-        line.startsWith(WISH_NOTE_PREFIX) ||
-        line.startsWith(MODE_NOTE_PREFIX) ||
-        line === TEST_NOTE_LINE,
+    .filter((line) =>
+      [WISH_NOTE_PREFIX, MODE_NOTE_PREFIX, RECIPIENT_NOTE_PREFIX].some(
+        (prefix) => line.startsWith(prefix),
+      ),
     );
   return lines.length > 0 ? lines.join("\n") : null;
 }
@@ -298,11 +419,14 @@ export function confirmationMessage(order: {
   city: string;
   address: string;
   wish: string;
+  /** La personne qui reçoit la clé, si ce n'est pas le client. */
+  recipientName?: string;
 }): string {
   return [
     `Bonjour, c'est ${order.firstName}. Je viens de commander la Clé de Formations Complètes.`,
     `Référence : ${order.reference}`,
     `Nombre de clés : ${order.quantity}`,
+    ...(order.recipientName ? [`Pour : ${order.recipientName}`] : []),
     `Livraison : ${order.city}, ${order.address}`,
     `Jour souhaité : ${order.wish}`,
     "Merci !",

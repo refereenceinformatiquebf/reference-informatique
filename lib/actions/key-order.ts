@@ -2,10 +2,10 @@
 
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
-import { isProductAvailable } from "@/lib/catalog";
+import { isOrderableByLink } from "@/lib/catalog";
 import { getProduct } from "@/lib/catalog/live";
 import { ensureProductRow } from "@/lib/catalog/db-sync";
-import { getVisitorCountry, isOwnerTestMode } from "@/lib/geo";
+import { getVisitorCountry } from "@/lib/geo";
 import { prisma } from "@/lib/prisma/client";
 import { enforceRateLimit, RateLimitError } from "@/lib/rate-limit";
 import { isHoneypotFilled } from "@/lib/honeypot";
@@ -15,10 +15,10 @@ import { sendMetaInitiateCheckoutEvent } from "@/lib/meta-capi";
 import { CheckoutError, openOnlinePayment } from "@/lib/checkout/pay";
 import { cancelSaspaySession } from "@/lib/payments/saspay";
 import { dayOf } from "@/lib/availability/rules";
+import { countryFromPhone } from "@/lib/phone";
 import {
   KEY_PATH,
   KEY_SLUG,
-  burkinaPhone,
   keyOrderSchema,
   orderNote,
   type KeyOrderField,
@@ -38,7 +38,7 @@ export type KeyOrderState =
   | undefined;
 
 const NOT_AVAILABLE =
-  "Cette offre est réservée aux livraisons au Burkina Faso. Écrivez-nous sur WhatsApp si vous avez une question.";
+  "La clé ne peut pas être commandée pour le moment. Écrivez-nous sur WhatsApp : nous vous répondons.";
 
 const text = (formData: FormData, name: string) =>
   String(formData.get(name) ?? "");
@@ -60,12 +60,13 @@ async function readSignals(): Promise<KeyOrderSignals> {
 
 /**
  * Commande de la clé depuis sa page de vente. Dans l'ordre : champ piège, vérification des champs
- * (rien n'est écrit tant qu'ils sont faux), pays du visiteur (refait ICI, côté serveur : une requête
- * forgée depuis l'étranger est refusée), limites de débit, commande, alerte à l'équipe, puis :
- *  - paiement à la livraison (Ouagadougou) : page de remerciement ;
- *  - paiement en ligne (obligatoire hors Ouagadougou) : page de paiement SasPay, puis /commande/retour.
- * Le serveur redécide lui-même du mode de paiement : un client d'une autre ville ne peut pas choisir
- * le paiement à la livraison, même en forgeant la requête.
+ * (rien n'est écrit tant qu'ils sont faux), produit commandable par son lien (de n'importe quel pays :
+ * un proche à l'étranger commande pour quelqu'un au Burkina), limites de débit, commande, alerte à
+ * l'équipe, puis :
+ *  - paiement à la livraison (Ouagadougou, acheteur avec un numéro burkinabè) : page de remerciement ;
+ *  - paiement en ligne (obligatoire ailleurs) : page de paiement SasPay, puis /commande/retour.
+ * Le serveur redécide lui-même du mode de paiement : un client d'une autre ville ou à l'étranger ne peut
+ * pas choisir le paiement à la livraison, même en forgeant la requête.
  */
 export async function submitKeyOrderAction(
   _state: KeyOrderState,
@@ -78,6 +79,9 @@ export async function submitKeyOrderAction(
     firstName: text(formData, "firstName"),
     lastName: text(formData, "lastName"),
     phone: text(formData, "phone"),
+    forWhom: text(formData, "forWhom") || undefined,
+    recipientName: text(formData, "recipientName"),
+    recipientPhone: text(formData, "recipientPhone"),
     city: text(formData, "city"),
     otherCity: text(formData, "otherCity"),
     address: text(formData, "address"),
@@ -100,9 +104,7 @@ export async function submitKeyOrderAction(
   try {
     const product = await getProduct(KEY_SLUG);
     const country = await getVisitorCountry();
-    // Le propriétaire qui essaie le parcours depuis l'étranger (mode test) : commande marquée, rien envoyé à Meta.
-    const testMode = await isOwnerTestMode();
-    if (!product || !isProductAvailable(product, country)) {
+    if (!product || !isOrderableByLink(product, country)) {
       return { error: NOT_AVAILABLE };
     }
 
@@ -121,12 +123,12 @@ export async function submitKeyOrderAction(
       unitPrice: product.price,
       input,
       signals,
-      test: testMode,
     });
 
     // L'équipe est prévenue tout de suite, quel que soit le mode de paiement (le client, lui,
     // n'attend personne). Le paiement en ligne, une fois confirmé, déclenche son propre e-mail.
-    const phone = burkinaPhone(input.phone);
+    const phone = input.phone;
+    const buyerCountry = countryFromPhone(phone);
     runAfterResponse(async () => {
       await Promise.allSettled([
         sendOrderAlert({
@@ -134,7 +136,8 @@ export async function submitKeyOrderAction(
           orderId: saved.orderId,
           clientName: `${input.firstName} ${input.lastName}`,
           clientPhone: phone,
-          clientCountry: "Burkina Faso",
+          clientCountry:
+            buyerCountry === "Autre" ? "Numéro étranger" : buyerCountry,
           clientEmail: email ?? undefined,
           productName: product.name,
           amount: saved.amount,
@@ -143,20 +146,18 @@ export async function submitKeyOrderAction(
           shipping: {
             city: input.city,
             address: input.address,
-            phone,
+            phone: input.recipient?.phone ?? phone,
           },
-          note: orderNote(input, testMode),
+          note: orderNote(input),
         }),
-        testMode
-          ? Promise.resolve()
-          : sendMetaInitiateCheckoutEvent({
-              eventId: `${saved.orderId}-initiate`,
-              value: saved.amount,
-              contentIds: [product.slug],
-              email,
-              phone,
-              ...signals,
-            }),
+        sendMetaInitiateCheckoutEvent({
+          eventId: `${saved.orderId}-initiate`,
+          value: saved.amount,
+          contentIds: [product.slug],
+          email,
+          phone,
+          ...signals,
+        }),
       ]);
     });
 

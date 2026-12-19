@@ -23,6 +23,7 @@ import { formatPrice } from "@/lib/format";
 import {
   PRODUCT_KINDS,
   discountPercent,
+  isOrderableByLink,
   isProductAvailable,
 } from "@/lib/catalog";
 import { getProduct, getRelatedProducts } from "@/lib/catalog/live";
@@ -79,11 +80,12 @@ export default async function ProductPage({
   // Fiche à adresse courte : /boutique/<slug> n'en est plus que l'ancien chemin.
   if (ROOT_PATH_PRODUCT_SLUGS.has(slug)) permanentRedirect(productPath(slug));
   const country = await getVisitorCountry();
-  // Un produit réservé à un autre pays n'est ni listé ni vendu à ce visiteur, mais sa fiche
-  // s'ouvre par un lien direct (publicité, WhatsApp) : sans bouton de commande.
+  // Un produit réservé à un autre pays n'est pas listé pour ce visiteur, mais sa fiche s'ouvre par
+  // un lien direct (publicité, WhatsApp) ; une clé physique s'y commande aussi, pour un proche.
   const product = await getProduct(slug);
   if (!product) notFound();
-  const canOrder = isProductAvailable(product, country);
+  const canOrder = isOrderableByLink(product, country);
+  const forRelative = canOrder && !isProductAvailable(product, country);
 
   const kind = PRODUCT_KINDS[product.kind];
   const percent = discountPercent(product);
@@ -209,6 +211,17 @@ export default async function ProductPage({
                   </p>
                 ) : null}
 
+                {forRelative ? (
+                  <div className="border-brand bg-brand-50 mt-5 rounded-lg border p-4">
+                    <p className="font-display text-ink text-[1.125rem] leading-snug">
+                      Vous êtes hors du Burkina Faso ?
+                    </p>
+                    <p className="text-ink-soft mt-1.5 text-sm leading-relaxed">
+                      Commandez pour un proche : vous payez en ligne, nous lui
+                      remettons la clé au Burkina Faso.
+                    </p>
+                  </div>
+                ) : null}
                 {canOrder ? null : (
                   <div className="border-line bg-paper-raised mt-5 rounded-lg border p-4">
                     <p className="font-display text-ink text-[1.125rem] leading-snug">

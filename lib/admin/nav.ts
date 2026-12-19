@@ -30,8 +30,7 @@ export type AdminIconKey =
   | "nouvelle"
   | "clientsWhatsapp"
   | "commission"
-  | "disponibilite"
-  | "modeTest";
+  | "disponibilite";
 
 export type AdminNavItem = {
   href: string;
@@ -145,11 +144,6 @@ export function buildAdminNav(counts: AdminCounts): AdminNavGroup[] {
         { href: "/admin/equipe", label: "Équipe", icon: "equipe" },
         { href: "/admin/securite", label: "Sécurité (2FA)", icon: "securite" },
         { href: "/admin/etat", label: "État du système", icon: "etat" },
-        {
-          href: "/admin/mode-test",
-          label: "Mode test (Burkina)",
-          icon: "modeTest",
-        },
       ],
     },
   ];

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { headers, cookies } from "next/headers";
 import { prisma } from "@/lib/prisma/client";
 import { getCurrentProfile } from "@/lib/auth/dal";
-import { isProductAvailable, type Product } from "@/lib/catalog";
+import { isOrderableByLink, type Product } from "@/lib/catalog";
 import { getProduct } from "@/lib/catalog/live";
 import { ensureProductRow } from "@/lib/catalog/db-sync";
 import { getVisitorCountry } from "@/lib/geo";
@@ -32,12 +32,25 @@ import { CheckoutError, openOnlinePayment } from "@/lib/checkout/pay";
 import { sendLinksForOrder } from "@/lib/checkout/links";
 import { phoneRequired } from "@/lib/checkout/rules";
 import { sendMetaInitiateCheckoutEvent } from "@/lib/meta-capi";
+import {
+  isBurkinaNumber,
+  parseRecipient,
+  withRecipientNote,
+  type KeyRecipient,
+} from "@/lib/key-order/rules";
 
 export type OrderFormState =
   | {
       error?: string;
       fieldErrors?: Partial<
-        Record<keyof ShippingInput | keyof BuyerInput | "quantity", string[]>
+        Record<
+          | keyof ShippingInput
+          | keyof BuyerInput
+          | "quantity"
+          | "recipientName"
+          | "recipientPhone",
+          string[]
+        >
       >;
     }
   | undefined;
@@ -49,6 +62,8 @@ type OrderContext = {
   catalogProduct: Product;
   productRow: NonNullable<Awaited<ReturnType<typeof ensureProductRow>>>;
   shipping: ShippingInput | null;
+  /** Clé physique offerte ou commandée pour un proche : c'est à lui qu'on la remet. */
+  recipient: KeyRecipient | null;
   quantity: number;
   visitorCountry: Awaited<ReturnType<typeof getVisitorCountry>>;
 };
@@ -70,10 +85,11 @@ function followUpUrl(orderId: string) {
  * Aucun compte n'est exigé : un visiteur non connecté commande avec son nom,
  * son email et son téléphone (voir lib/checkout/buyer.ts).
  *
- * Règle d'accès par pays : un produit réservé à un pays (les clés de
- * formations) ne peut pas être commandé depuis un autre pays, même en
- * forgeant la requête — le contrôle est refait ici, côté serveur, et ne
- * dépend pas de ce que la page a affiché.
+ * Règle d'accès par pays : un produit réservé à un pays ne se commande pas
+ * depuis un autre, même en forgeant la requête, SAUF une clé physique, livrée au
+ * Burkina Faso et commandable de partout par son lien (un proche paie depuis
+ * l'étranger). Avec un numéro étranger, il faut alors le nom et le numéro
+ * burkinabè de la personne qui reçoit.
  */
 async function prepareOrder(
   formData: FormData,
@@ -87,7 +103,7 @@ async function prepareOrder(
 
   // Même message pour « inconnu » et « réservé à un autre pays » : on ne
   // révèle pas l'existence d'un produit invisible pour ce visiteur.
-  if (!catalogProduct || !isProductAvailable(catalogProduct, visitorCountry)) {
+  if (!catalogProduct || !isOrderableByLink(catalogProduct, visitorCountry)) {
     return { ok: false, state: { error: UNAVAILABLE } };
   }
 
@@ -119,6 +135,7 @@ async function prepareOrder(
   }
 
   let shipping: ShippingInput | null = null;
+  let recipient: KeyRecipient | null = null;
   let quantity = 1;
   if (catalogProduct.delivery === "cle-physique") {
     const parsed = shippingSchema.safeParse({
@@ -133,6 +150,21 @@ async function prepareOrder(
       };
     }
     shipping = parsed.data;
+
+    if (
+      !isBurkinaNumber(buyer.phone) ||
+      formData.get("forWhom") === "relative"
+    ) {
+      const checked = parseRecipient(
+        String(formData.get("recipientName") ?? ""),
+        String(formData.get("recipientPhone") ?? ""),
+      );
+      if (!checked.ok) {
+        return { ok: false, state: { fieldErrors: checked.errors } };
+      }
+      recipient = checked.recipient;
+      shipping = { ...shipping, phone: recipient.phone };
+    }
 
     // Nombre de clés : borné côté serveur, jamais cru tel quel.
     const rawQuantity = Number(formData.get("quantity") ?? 1);
@@ -171,6 +203,7 @@ async function prepareOrder(
       catalogProduct,
       productRow,
       shipping,
+      recipient,
       quantity,
       visitorCountry,
     },
@@ -191,6 +224,7 @@ async function getOrCreatePendingOrder(
   channel: "BOUTIQUE" | "WHATSAPP",
 ) {
   const { profile, catalogProduct, productRow, shipping, quantity } = context;
+  const { recipient } = context;
   const physical = catalogProduct.delivery === "cle-physique";
   const unitPrice = catalogProduct.price;
   const amount = unitPrice * quantity;
@@ -253,6 +287,11 @@ async function getOrCreatePendingOrder(
         channel,
         paymentProvider: provider,
         ...shippingData,
+        ...(physical
+          ? {
+              internalNote: withRecipientNote(pending.internalNote, recipient),
+            }
+          : {}),
         ...metaSignals,
       },
     });
@@ -284,6 +323,9 @@ async function getOrCreatePendingOrder(
       // Lien personnel de suivi : prêt dès la création (envoyé par email, jamais affiché).
       accessToken: newAccessToken(),
       ...shippingData,
+      ...(recipient
+        ? { internalNote: withRecipientNote(null, recipient) }
+        : {}),
       ...metaSignals,
     },
   });
@@ -376,7 +418,7 @@ async function startOnlineCheckout(context: OrderContext): Promise<string> {
 
 /** Commande par WhatsApp : enregistre la commande puis ouvre la conversation. */
 async function startWhatsappOrder(context: OrderContext): Promise<string> {
-  const { catalogProduct, shipping, profile } = context;
+  const { catalogProduct, shipping, recipient, profile } = context;
 
   const { order } = await getOrCreatePendingOrder(context, "WHATSAPP");
 
@@ -409,6 +451,7 @@ async function startWhatsappOrder(context: OrderContext): Promise<string> {
   ];
   if (shipping) {
     lines.push(
+      ...(recipient ? [`Pour : ${recipient.name}`] : []),
       `Livraison : ${shipping.city}, ${shipping.address}`,
       `Téléphone : ${shipping.phone}`,
     );

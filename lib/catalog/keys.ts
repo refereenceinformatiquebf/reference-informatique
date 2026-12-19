@@ -9,9 +9,8 @@ import type { Faq, Product } from "./types";
  *
  * Elles ne sont proposées qu'au Burkina Faso (livraison physique, support
  * local) : `restrictedTo: ["BF"]`. Hors Burkina, ni la liste de la boutique ni le
- * sitemap ne les montrent, et on ne peut pas les commander ; mais leur fiche
- * s'ouvre par un lien direct, sans bouton de commande (voir lib/catalog/index.ts
- * et lib/geo.ts).
+ * sitemap ne les montrent ; mais par un lien direct leur page s'ouvre et elles se
+ * commandent, pour une livraison au Burkina (voir lib/catalog/index.ts et lib/geo.ts).
  *
  * Sources : les données réelles de l'ancien site (table `produits`, contenus,
  * FAQ, témoignages) — reformulées, jamais enrichies de chiffres inventés.
@@ -70,7 +69,7 @@ export const KEYS: Product[] = [
     ],
     story: [
       "Excel, Word, PowerPoint : on les retrouve dans la plupart des métiers de bureau, et on ne les apprend presque jamais vraiment. Résultat, on perd des heures sur des tâches qui devraient prendre dix minutes.",
-      "La Clé de Formations Complètes rassemble au même endroit les formations qui servent tout de suite : la bureautique de A à Z, l'intelligence artificielle et ChatGPT, le marketing digital, l'anglais, la création visuelle avec Canva et le montage vidéo avec CapCut. À cela s'ajoutent plus de 100 livres PDF pour entreprendre.",
+      "La Clé de Formations Complètes rassemble au même endroit les formations qui servent tout de suite : la bureautique de A à Z, l'intelligence artificielle et ChatGPT, le marketing digital, l'anglais, la création visuelle avec Canva et le montage vidéo avec CapCut. À cela s'ajoutent 100 livres PDF pour entreprendre.",
       "Vous branchez la clé à votre ordinateur et vous apprenez, même sans connexion internet.",
     ],
     highlights: [

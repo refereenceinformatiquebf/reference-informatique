@@ -7,7 +7,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { isOrderableByLink, isProductAvailable } from "../lib/catalog";
 import { KEYS } from "../lib/catalog/keys";
+import { dialCountryFor } from "../lib/phone";
 import {
   isPlaceholderEmail,
   placeholderEmail,
@@ -29,13 +31,19 @@ import {
   modeLabel,
   orderNote,
   parseBurkinaPhone,
+  parseBuyerPhone,
+  parseRecipient,
+  recipientFromNote,
+  withRecipientNote,
   wishFromNote,
   wishLabel,
   wishNote,
 } from "../lib/key-order/rules";
 
 const read = (file: string) =>
-  fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+  fs
+    .readFileSync(path.join(__dirname, "..", file), "utf8")
+    .replace(/\r\n/g, "\n");
 
 const TODAY = "2026-12-19";
 
@@ -81,7 +89,8 @@ describe("le formulaire", () => {
     assert.deepEqual(result.data, {
       firstName: "Awa",
       lastName: "Ouédraogo",
-      phone: "70123456",
+      phone: "+226 70123456",
+      recipient: null,
       city: "Ouagadougou",
       address: "Cissin, près de la station",
       wish: { kind: "asap" },
@@ -469,10 +478,12 @@ describe("l'action serveur (lecture du code)", () => {
     );
   });
 
-  it("le pays est revérifié côté serveur, avec un refus pour tout autre pays que le Burkina Faso", () => {
+  it("la clé se commande de partout par son lien ; un produit introuvable est refusé", () => {
     assert.match(body, /const country = await getVisitorCountry\(\)/);
-    assert.match(body, /isProductAvailable\(product, country\)/);
+    assert.match(body, /isOrderableByLink\(product, country\)/);
     assert.match(body, /return \{ error: NOT_AVAILABLE \}/);
+    // Le pays sert à la page de paiement, jamais à refuser la commande.
+    assert.doesNotMatch(body, /isProductAvailable/);
   });
 
   it("le prix vient du catalogue, jamais du formulaire", () => {
@@ -492,7 +503,7 @@ describe("l'action serveur (lecture du code)", () => {
   it("prévient l'équipe avec le jour voulu, sans bloquer le client", () => {
     assert.match(body, /runAfterResponse\(/);
     assert.match(body, /event: "created"/);
-    assert.match(body, /note: orderNote\(input, testMode\)/);
+    assert.match(body, /note: orderNote\(input\)/);
   });
 });
 
@@ -517,14 +528,18 @@ describe("la page", () => {
     }
   });
 
-  it("le formulaire n'est montré qu'au Burkina Faso ; un visiteur étranger voit un message", () => {
+  it("le formulaire est montré à tous ; hors Burkina : page non indexée et « pour un proche »", () => {
     const page = read("app/cle-formations-completes/page.tsx");
-    assert.match(
-      page,
-      /const canOrder = isProductAvailable\(product, await getVisitorCountry\(\)\)/,
-    );
-    assert.match(page, /canOrder \? \(\s*<KeyOrderForm/);
+    assert.doesNotMatch(page, /canOrder/);
+    assert.match(page, /<KeyOrderForm[\s\S]*abroad=\{abroad\}/);
+    assert.match(page, /dialCountry=\{dialCountryFor\(country\)\}/);
+    assert.match(page, /DIASPORA\.title/);
     assert.match(page, /robots: abroad/);
+  });
+
+  it("la fiche et la clé sont droites : ni rotation de l'affiche, ni fondu sur la photo", () => {
+    const page = read("app/cle-formations-completes/page.tsx");
+    assert.doesNotMatch(page, /rotate-\[|mix-blend-multiply|mask-image/);
   });
 
   it("la page de remerciement n'accepte qu'une commande de cette clé passée par ce formulaire", () => {
@@ -537,6 +552,146 @@ describe("la page", () => {
     assert.doesNotMatch(
       select.slice(0, select.indexOf("});")),
       /\b(phone|email)\s*:/,
+    );
+  });
+});
+
+describe("commander pour un proche, depuis l'étranger", () => {
+  const abroad = {
+    phone: "+33 6 12 34 56 78",
+    email: "diaspora@exemple.com",
+    recipientName: "Issa Sawadogo",
+    recipientPhone: "76 11 22 33",
+  };
+
+  it("le numéro de l'acheteur : burkinabè rangé comme partout, ou étranger avec indicatif", () => {
+    assert.equal(parseBuyerPhone("70 12 34 56"), "+226 70123456");
+    assert.equal(parseBuyerPhone("+226 70123456"), "+226 70123456");
+    assert.equal(parseBuyerPhone("+33 6 12 34 56 78"), "+33612345678");
+    assert.equal(parseBuyerPhone("0033612345678"), "+33612345678");
+    assert.equal(parseBuyerPhone("+225 0701234567"), "+225 0701234567");
+    // Sans indicatif, un numéro qui n'a pas 8 chiffres est ambigu ; un +226 tronqué est une faute.
+    for (const bad of ["", "06 12 34 56 78", "+226 7012345", "+33 12", "+1"]) {
+      assert.equal(parseBuyerPhone(bad), null, bad);
+    }
+  });
+
+  it("depuis l'étranger : le nom et le numéro burkinabè du proche sont obligatoires", () => {
+    const missing = parse({
+      phone: abroad.phone,
+      email: abroad.email,
+    });
+    assert.ok(!missing.success);
+    assert.deepEqual(
+      missing.error.issues.map((issue) => issue.path[0]).sort(),
+      ["recipientName", "recipientPhone"],
+    );
+    assert.equal(
+      parse({ ...abroad, recipientPhone: "+33 612345678" }).success,
+      false,
+    );
+  });
+
+  it("depuis l'étranger : payé en ligne même à Ouagadougou, avec e-mail obligatoire", () => {
+    for (const pay of ["delivery", "online", undefined]) {
+      const result = parse({ ...abroad, ...(pay ? { pay } : {}) });
+      assert.ok(result.success, String(pay));
+      assert.equal(result.data.payment, "online", String(pay));
+      assert.equal(result.data.mode, "livraison");
+      assert.deepEqual(result.data.recipient, {
+        name: "Issa Sawadogo",
+        phone: "+226 76112233",
+      });
+      assert.equal(result.data.phone, "+33612345678");
+    }
+    assert.equal(parse({ ...abroad, email: "" }).success, false);
+  });
+
+  it("au Burkina, « pour un proche » : mêmes champs, et le paiement à la livraison reste possible à Ouagadougou", () => {
+    const result = parse({
+      forWhom: "relative",
+      recipientName: "Mariam  Kaboré\n(maman)",
+      recipientPhone: "65 00 11 22",
+    });
+    assert.ok(result.success);
+    assert.equal(result.data.payment, "delivery");
+    // Un nom ne coupe jamais la note de la commande en plusieurs lignes.
+    assert.deepEqual(result.data.recipient, {
+      name: "Mariam Kaboré (maman)",
+      phone: "+226 65001122",
+    });
+    assert.equal(parse({ forWhom: "relative" }).success, false);
+    const me = parse({ recipientName: "Ignoré", recipientPhone: "65001122" });
+    assert.ok(me.success);
+    assert.equal(me.data.recipient, null);
+  });
+
+  it("la personne qui reçoit s'écrit dans la note, se relit et suit l'e-mail à l'équipe", () => {
+    const recipient = { name: "Issa Sawadogo, fils", phone: "+226 76112233" };
+    const note = orderNote({
+      city: "Koudougou",
+      wish: { kind: "asap" },
+      mode: "expedition",
+      payment: "online",
+      recipient,
+    });
+    assert.ok(
+      note.endsWith("\nDestinataire : Issa Sawadogo, fils, +226 76112233."),
+    );
+    assert.deepEqual(recipientFromNote(note), recipient);
+    assert.equal(keyNoteSummary(`${note}\nRappeler jeudi`), note);
+    assert.equal(recipientFromNote("Rappeler jeudi"), null);
+
+    // Mise à jour d'une note existante : les lignes de l'équipe sont gardées.
+    const other = { name: "Awa", phone: "+226 70000000" };
+    assert.equal(
+      withRecipientNote("Rappeler jeudi\nDestinataire : X, +226 1.", other),
+      "Rappeler jeudi\nDestinataire : Awa, +226 70000000.",
+    );
+    assert.equal(
+      withRecipientNote("Destinataire : Awa, +226 70000000.", null),
+      null,
+    );
+    assert.equal(withRecipientNote(null, null), null);
+    assert.equal(parseRecipient("", "").ok, false);
+  });
+
+  it("par son lien, une clé se commande de partout ; les autres produits réservés restent fermés", () => {
+    for (const key of KEYS) {
+      assert.equal(isOrderableByLink(key, "FR"), true, key.slug);
+      assert.equal(isOrderableByLink(key, null), true, key.slug);
+      // Mais elle reste absente des listes hors du Burkina Faso.
+      assert.equal(isProductAvailable(key, "FR"), false, key.slug);
+    }
+    const restricted = {
+      restrictedTo: ["BF"],
+      delivery: "numerique" as const,
+    };
+    assert.equal(isOrderableByLink(restricted, "FR"), false);
+    assert.equal(isOrderableByLink(restricted, "BF"), true);
+  });
+
+  it("l'indicatif présélectionné suit le pays du visiteur", () => {
+    assert.equal(dialCountryFor("CI"), "Côte d'Ivoire");
+    assert.equal(dialCountryFor("FR"), "Autre");
+    assert.equal(dialCountryFor("BF"), "Burkina Faso");
+    assert.equal(dialCountryFor(null), "Burkina Faso");
+  });
+
+  it("le formulaire des autres clés demande aussi le proche, et le serveur l'exige", () => {
+    const action = read("lib/actions/order.ts");
+    assert.match(action, /isOrderableByLink\(catalogProduct, visitorCountry\)/);
+    assert.match(action, /!isBurkinaNumber\(buyer\.phone\)/);
+    assert.match(action, /phone: recipient\.phone/);
+    const form = read("app/commande/[slug]/order-form.tsx");
+    assert.match(form, /name="recipientName"/);
+    assert.match(form, /name="recipientPhone"/);
+  });
+
+  it("le payeur est prévenu sur SON numéro, pas sur celui du proche", () => {
+    assert.match(
+      read("lib/checkout/pay.ts"),
+      /phone: profile\.phone \?\? order\.shippingPhone/,
     );
   });
 });
@@ -560,7 +715,28 @@ describe("les textes", () => {
     }
   });
 
-  it("chaque formation du catalogue a sa phrase « ce que vous saurez faire » et sa pastille", () => {
+  it("Excel avancé est mis en avant, avec ce que la personne y gagne", () => {
+    assert.match(COPY.HERO.title, /^Excel avancé/);
+    const gains = JSON.stringify(COPY.EXCEL);
+    for (const pattern of [
+      /tableaux de bord/i,
+      /croisés dynamiques/i,
+      /calculs/i,
+      /tâtonner/i,
+    ]) {
+      assert.match(gains, pattern);
+    }
+    // Chaque formation est écrite comme un gain pour la personne, pas comme une description.
+    for (const [name, text] of Object.entries(COPY.MODULE_OUTCOMES)) {
+      assert.match(text, /^(Vous|Vos) /, name);
+    }
+  });
+
+  it("aucune promesse de revenu", () => {
+    assert.doesNotMatch(all, /gagne(z|r)? de l'argent|milliers|millions/i);
+  });
+
+  it("chaque formation du catalogue a sa phrase « ce que vous gagnez » et sa pastille", () => {
     const key = KEYS.find(
       (product) => product.slug === "cle-formations-completes",
     );

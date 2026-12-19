@@ -8,13 +8,8 @@ import {
   placeholderEmail,
 } from "@/lib/checkout/placeholder-email";
 import { addOrderEvent } from "@/lib/orders";
-import {
-  burkinaPhone,
-  modeLabel,
-  orderNote,
-  wishLabel,
-  type KeyOrderInput,
-} from "./rules";
+import { countryFromPhone } from "@/lib/phone";
+import { modeLabel, orderNote, wishLabel, type KeyOrderInput } from "./rules";
 
 type Db = Pick<typeof prisma, "order" | "orderEvent">;
 
@@ -37,7 +32,8 @@ const ACTOR = "Formulaire de la page de vente";
  *
  * Le montant est TOUJOURS calculé ici : prix du catalogue × quantité, jamais lu du formulaire. Un client
  * qui renvoie le formulaire (double clic, nouvelle tentative, changement de mode de paiement) ne crée pas
- * de doublon : sa commande en attente est mise à jour. Le jour voulu et le mode s'écrivent dans la note.
+ * de doublon : sa commande en attente est mise à jour. Le jour voulu, le mode et, le cas échéant, la
+ * personne qui reçoit la clé s'écrivent dans la note ; le téléphone de livraison est alors le sien.
  * `staleSessionId` : une page de paiement encore ouverte à fermer, si le client est passé au paiement à la
  * livraison.
  */
@@ -47,8 +43,6 @@ export async function saveKeyOrder(params: {
   unitPrice: number;
   input: KeyOrderInput;
   signals: KeyOrderSignals;
-  /** Commande passée par le propriétaire en mode test : la note le dit à l'équipe. */
-  test?: boolean;
   db?: Db;
 }): Promise<{
   orderId: string;
@@ -67,9 +61,9 @@ export async function saveKeyOrder(params: {
   const shipping = {
     shippingCity: input.city,
     shippingAddress: input.address,
-    shippingPhone: burkinaPhone(input.phone),
+    shippingPhone: input.recipient?.phone ?? input.phone,
   };
-  const note = orderNote(input, params.test === true);
+  const note = orderNote(input);
   const summary = `${modeLabel(input)}. Livraison souhaitée ${wishLabel(input.wish)}.`;
   const events = db as Parameters<typeof addOrderEvent>[4];
 
@@ -136,9 +130,9 @@ export async function saveKeyOrder(params: {
  * adresse : un compte technique propre à son numéro (lib/checkout/placeholder-email.ts), dont l'adresse
  * n'est JAMAIS écrite sur le profil ni utilisée pour envoyer quoi que ce soit.
  *
- * Le numéro saisi devient le numéro de contact du profil : c'est LUI que l'équipe et l'assistant
- * écrivent sur WhatsApp (relances, rapport). Sans cela, un ancien client qui commande avec un autre
- * numéro serait relancé sur l'ancien.
+ * Le numéro de l'ACHETEUR (jamais celui du proche qui reçoit) devient le numéro de contact du profil :
+ * c'est lui que l'équipe et l'assistant écrivent sur WhatsApp (relances, rapport). Sans cela, un ancien
+ * client qui commande avec un autre numéro serait relancé sur l'ancien.
  */
 export async function resolveKeyClient(
   input: KeyOrderInput,
@@ -150,9 +144,9 @@ export async function resolveKeyClient(
   const ensure = deps.ensure ?? ensureAccount;
   const db = deps.db ?? prisma;
   const name = `${input.firstName} ${input.lastName}`;
-  const phone = burkinaPhone(input.phone);
+  const phone = input.phone;
   const { profile } = await ensure({
-    email: input.email ?? placeholderEmail(`226${input.phone}`),
+    email: input.email ?? placeholderEmail(phone.replace(/\D/g, "")),
     name,
     phone,
   });
@@ -164,7 +158,9 @@ export async function resolveKeyClient(
     email?: null;
   } = {};
   if (profile.phone !== phone) data.phone = phone;
-  if (!profile.country) data.country = "Burkina Faso";
+  if (!profile.country) {
+    data.country = countryFromPhone(phone) ?? "Burkina Faso";
+  }
   // Un compte créé par simple adresse porte la partie locale de celle-ci comme « nom » :
   // on le remplace par le vrai nom, sans jamais écraser un nom déjà saisi.
   if (profile.email && profile.name === profile.email.split("@")[0]) {

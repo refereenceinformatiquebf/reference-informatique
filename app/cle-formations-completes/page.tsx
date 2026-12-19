@@ -17,7 +17,8 @@ import { Icon } from "@/components/icons/icon-by-key";
 import { IconCoche, IconFleche, IconWhatsapp } from "@/components/icons";
 import { discountPercent, isProductAvailable } from "@/lib/catalog";
 import { getProduct } from "@/lib/catalog/live";
-import { getVisitorCountry } from "@/lib/geo";
+import { getVisitorCountry, isHomeCountry } from "@/lib/geo";
+import { dialCountryFor } from "@/lib/phone";
 import { formatPrice } from "@/lib/format";
 import { productParams } from "@/lib/meta-pixel";
 import { SITE, whatsappLink } from "@/lib/site";
@@ -25,8 +26,9 @@ import { fr } from "@/lib/typography";
 import { dayOf } from "@/lib/availability/rules";
 import { MAX_KEY_QUANTITY } from "@/lib/validations/order";
 import {
-  ABROAD,
   BOX,
+  DIASPORA,
+  EXCEL,
   FINAL,
   FORM,
   HERO,
@@ -75,8 +77,8 @@ export async function generateMetadata(): Promise<Metadata> {
     title: product.seo.title,
     description: product.seo.description,
     alternates: { canonical: KEY_PATH },
-    // Réservée au Burkina Faso : un visiteur étranger la voit (pour que l'aperçu des liens et la
-    // vérification des publicités fonctionnent) mais les moteurs de recherche ne l'indexent pas.
+    // Livrée au Burkina Faso : un visiteur étranger la voit et peut commander pour un proche par ce
+    // lien, mais les moteurs de recherche ne l'indexent pas hors du Burkina.
     robots: abroad ? { index: false, follow: false } : undefined,
     openGraph: {
       title: product.seo.title,
@@ -140,7 +142,10 @@ export default async function KeyLandingPage() {
   const product = await getProduct(KEY_SLUG);
   if (!product) notFound();
 
-  const canOrder = isProductAvailable(product, await getVisitorCountry());
+  // La page et son formulaire sont ouverts à tous : un proche à l'étranger paie, on livre au Burkina.
+  const country = await getVisitorCountry();
+  const abroad = country !== null && !isHomeCountry(country);
+  const bullets = abroad ? HERO.bulletsAbroad : HERO.bullets;
   const bounds = deliveryBounds(dayOf(new Date()));
   const percent = discountPercent(product);
   const saving = product.compareAtPrice
@@ -198,6 +203,13 @@ export default async function KeyLandingPage() {
                 {fr(HERO.eyebrow)}
               </p>
 
+              {abroad ? (
+                <p className="max-w-xl rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-sm leading-relaxed text-white">
+                  <span className="font-semibold">{fr(DIASPORA.title)}</span>{" "}
+                  {fr(DIASPORA.text)}
+                </p>
+              ) : null}
+
               <h1 className="text-[1.75rem] text-white sm:text-[2.25rem] lg:text-[2.75rem]">
                 {fr(HERO.title)}
               </h1>
@@ -244,7 +256,7 @@ export default async function KeyLandingPage() {
                   </Link>
                 </Button>
                 <ul className="text-ink-soft mt-4 flex flex-col gap-2 text-sm">
-                  {HERO.bullets.map((line) => (
+                  {bullets.map((line) => (
                     <li key={line} className="flex items-start gap-2.5">
                       <Check />
                       <span className="min-w-0">{fr(line)}</span>
@@ -257,7 +269,7 @@ export default async function KeyLandingPage() {
             {/* Affiche de l'offre */}
             <div className="mx-auto w-full max-w-[22rem] min-w-0 lg:max-w-md">
               {product.poster ? (
-                <div className="shadow-pop relative rotate-[1.5deg] overflow-hidden rounded-xl bg-white p-2 sm:p-3">
+                <div className="shadow-pop relative overflow-hidden rounded-xl bg-white p-2 sm:p-3">
                   <div className="relative aspect-[905/1280] w-full">
                     <Image
                       src={product.poster.src}
@@ -342,13 +354,12 @@ export default async function KeyLandingPage() {
               ))}
             </div>
             <div className="from-brand-50 to-paper-raised border-line relative mx-auto flex w-full max-w-sm items-center justify-center gap-6 overflow-hidden rounded-2xl border bg-gradient-to-br px-6 py-8 sm:max-w-md">
-              {/* « multiply » : le fond blanc de la photo disparaît ; le masque fond ses bords coupés. */}
               <Image
                 src="/produits/cles/cle-formations-completes-usb.webp"
                 alt="La clé USB HP de 64 Go, USB 3.0, livrée avec les formations"
-                width={138}
-                height={340}
-                className="h-60 w-auto [mask-image:linear-gradient(to_bottom,transparent,black_14%,black_86%,transparent)] mix-blend-multiply sm:h-72"
+                width={220}
+                height={720}
+                className="h-64 w-auto drop-shadow-lg sm:h-72"
               />
               <ul className="flex min-w-0 flex-col gap-3">
                 {["Vidéos HD", "Manuels PDF", "Sans internet"].map((label) => (
@@ -374,6 +385,52 @@ export default async function KeyLandingPage() {
             title={MODULES.title}
             lead={MODULES.lead}
           />
+
+          {/* Excel avancé : le module que les clients regardent en premier. */}
+          <div className="bg-brand-900 mt-10 overflow-hidden rounded-2xl p-6 text-white sm:p-8">
+            <div className="flex items-center gap-4">
+              <ModuleTile name="Excel avancé" />
+              <p className="text-sm font-semibold tracking-wide text-white/75 uppercase">
+                {fr(EXCEL.eyebrow)}
+              </p>
+            </div>
+            <h3 className="mt-4 text-[1.5rem] leading-tight text-white sm:text-[1.875rem]">
+              {fr(EXCEL.title)}
+            </h3>
+            <p className="mt-2 max-w-2xl leading-[1.7] text-white/80">
+              {fr(EXCEL.lead)}
+            </p>
+            <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {EXCEL.gains.map((gain) => (
+                <li
+                  key={gain.title}
+                  className="flex items-start gap-3 rounded-xl bg-white/10 p-4 ring-1 ring-white/15"
+                >
+                  <Check light />
+                  <div className="min-w-0">
+                    <h4 className="text-[1.0625rem] leading-snug text-white">
+                      {fr(gain.title)}
+                    </h4>
+                    <p className="mt-1 text-[0.9375rem] leading-[1.65] text-white/80">
+                      {fr(gain.text)}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <Button
+              asChild
+              variant="inverse"
+              size="lg"
+              className="font-display mt-6 min-h-14 w-full text-base sm:w-auto"
+            >
+              <Link href="#commander">
+                {fr(HERO.cta)}
+                <IconFleche size={18} />
+              </Link>
+            </Button>
+          </div>
+
           <div className="mt-10 flex flex-col gap-10">
             {groups.map((group) => (
               <div key={group.title}>
@@ -517,9 +574,9 @@ export default async function KeyLandingPage() {
                 <Image
                   src="/produits/cles/cle-formations-completes-usb.webp"
                   alt=""
-                  width={138}
-                  height={340}
-                  className="h-28 w-auto shrink-0 [mask-image:linear-gradient(to_bottom,transparent,black_16%,black_84%,transparent)] mix-blend-multiply"
+                  width={220}
+                  height={720}
+                  className="h-28 w-auto shrink-0"
                 />
                 <div className="min-w-0">
                   <p className="text-ink leading-snug font-semibold">
@@ -540,7 +597,7 @@ export default async function KeyLandingPage() {
               </div>
               <ul className="border-line mt-5 flex flex-col gap-2.5 border-t pt-5 text-sm">
                 {[
-                  ...HERO.bullets,
+                  ...bullets,
                   "Une vraie personne vous répond sur WhatsApp",
                 ].map((line) => (
                   <li key={line} className="flex items-start gap-2.5">
@@ -552,36 +609,16 @@ export default async function KeyLandingPage() {
             </aside>
 
             <div className="border-line bg-paper shadow-card rounded-2xl border p-5 sm:p-8">
-              {canOrder ? (
-                <KeyOrderForm
-                  unitPrice={product.price}
-                  maxQuantity={MAX_KEY_QUANTITY}
-                  bounds={bounds}
-                  cities={BF_CITIES}
-                  submitLabel={fr(FORM.submit)}
-                  legal={fr(FORM.legal)}
-                />
-              ) : (
-                <div className="flex flex-col gap-4">
-                  <h3 className="text-ink text-[1.25rem]">
-                    {fr(ABROAD.title)}
-                  </h3>
-                  <p className="text-ink-soft leading-[1.7]">
-                    {fr(ABROAD.text)}
-                  </p>
-                  <Button
-                    asChild
-                    variant="whatsapp"
-                    size="lg"
-                    className="w-fit"
-                  >
-                    <a href={questionLink}>
-                      <IconWhatsapp size={18} />
-                      Écrire sur WhatsApp
-                    </a>
-                  </Button>
-                </div>
-              )}
+              <KeyOrderForm
+                unitPrice={product.price}
+                maxQuantity={MAX_KEY_QUANTITY}
+                bounds={bounds}
+                cities={BF_CITIES}
+                submitLabel={fr(FORM.submit)}
+                legal={fr(FORM.legal)}
+                abroad={abroad}
+                dialCountry={dialCountryFor(country)}
+              />
             </div>
           </div>
         </Container>
@@ -597,20 +634,18 @@ export default async function KeyLandingPage() {
             {fr(FINAL.text)}
           </p>
           <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            {canOrder ? (
-              <Button
-                asChild
-                variant="inverse"
-                size="lg"
-                className="font-display min-h-14 w-full text-base sm:w-auto"
-                id="final-cta"
-              >
-                <Link href="#commander">
-                  {fr(FINAL.cta)}
-                  <IconFleche size={18} />
-                </Link>
-              </Button>
-            ) : null}
+            <Button
+              asChild
+              variant="inverse"
+              size="lg"
+              className="font-display min-h-14 w-full text-base sm:w-auto"
+              id="final-cta"
+            >
+              <Link href="#commander">
+                {fr(FINAL.cta)}
+                <IconFleche size={18} />
+              </Link>
+            </Button>
             <Button
               asChild
               variant="whatsapp"
@@ -652,17 +687,15 @@ export default async function KeyLandingPage() {
         </Container>
       </section>
 
-      {canOrder ? (
-        <div className="lg:hidden">
-          <StickyBuyBar
-            href="#commander"
-            label="Commander"
-            name={product.name}
-            price={price}
-            hideWhileVisible={["hero-cta", "commander", "final-cta"]}
-          />
-        </div>
-      ) : null}
+      <div className="lg:hidden">
+        <StickyBuyBar
+          href="#commander"
+          label="Commander"
+          name={product.name}
+          price={price}
+          hideWhileVisible={["hero-cta", "commander", "final-cta"]}
+        />
+      </div>
     </div>
   );
 }

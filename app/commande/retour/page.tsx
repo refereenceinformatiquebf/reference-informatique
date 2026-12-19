@@ -24,7 +24,7 @@ import { Icon } from "@/components/icons/icon-by-key";
 import { whatsappLinkForDelivery } from "@/lib/support";
 import { fr } from "@/lib/typography";
 import { isOuagadougou } from "@/lib/key-order/city";
-import { isTestOrderNote } from "@/lib/key-order/rules";
+import { recipientFromNote } from "@/lib/key-order/rules";
 
 export const metadata: Metadata = {
   title: "Votre commande",
@@ -134,10 +134,16 @@ export default async function CommandeRetourPage({
       delivery === "cle-physique" &&
       !!order.shippingCity &&
       !isOuagadougou(order.shippingCity);
+    // Clé commandée pour un proche : c'est à lui qu'elle est remise.
+    const forRelative =
+      delivery === "cle-physique" &&
+      recipientFromNote(order.internalNote) !== null;
     const base = `${productName} : ${
-      shipped
-        ? "Votre clé USB est expédiée gratuitement : nous vous contactons pour convenir de l'expédition."
-        : PAID_MESSAGE[delivery ?? "numerique"]
+      forRelative
+        ? "La clé sera remise à votre proche, au Burkina Faso, sans frais de livraison. Nous vous tenons au courant sur WhatsApp."
+        : shipped
+          ? "Votre clé USB est expédiée gratuitement : nous vous contactons pour convenir de l'expédition."
+          : PAID_MESSAGE[delivery ?? "numerique"]
     }`;
     body = isOwner
       ? base
@@ -155,7 +161,7 @@ export default async function CommandeRetourPage({
   return (
     <Container className="max-w-lg py-20 text-center sm:py-28">
       {pendingOnline ? <AutoRefresh /> : null}
-      {justPaid && !isTestOrderNote(order.internalNote) ? (
+      {justPaid ? (
         <MetaEvent
           name="Purchase"
           params={{

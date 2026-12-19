@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Container, SectionHeading } from "@/components/ui/section";
-import { getVisitorCountry, isHomeCountry } from "@/lib/geo";
 import { SITE } from "@/lib/site";
 import { fr } from "@/lib/typography";
 
@@ -18,9 +17,7 @@ export const metadata: Metadata = {
  * chiffrée). Elles doivent être relues par un juriste avant d'être
  * considérées comme définitives.
  */
-type Paragraph = string | { text: string; homeOnly: true };
-
-const SECTIONS: { title: string; body: Paragraph[] }[] = [
+const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "1. Qui nous sommes",
     body: [
@@ -40,12 +37,7 @@ const SECTIONS: { title: string; body: Paragraph[] }[] = [
     body: [
       "Produits numériques : dès que votre paiement est confirmé, vous recevez un email avec un lien personnel qui ouvre votre achat, et votre accès s'active dans votre espace client. Aucun compte n'est à créer pour commander.",
       "Produits à prestation manuelle (formation en direct, outil remis par notre équipe) : après confirmation du paiement, notre équipe vous contacte par WhatsApp pour vous remettre votre accès.",
-      {
-        // Offre réservée au Burkina Faso : ce paragraphe n'est affiché
-        // qu'aux visiteurs de ce pays (comme la boutique des clés).
-        homeOnly: true,
-        text: "Clés de formations (Burkina Faso uniquement) : la livraison de la clé est gratuite et intervient sous 24 à 48 h après la confirmation du paiement.",
-      },
+      "Clés de formations : elles sont livrées uniquement au Burkina Faso, et la livraison est gratuite. À Ouagadougou, la clé est livrée sous 24 à 48 h après la confirmation de la commande ; dans les autres villes, elle est expédiée après le paiement en ligne. Depuis l'étranger, vous pouvez commander pour une personne au Burkina Faso, en payant en ligne.",
       "Lorsqu'un produit est présenté avec un « accès à vie », cela signifie que vous pouvez y accéder depuis votre espace client sans limite de durée.",
     ],
   },
@@ -83,9 +75,7 @@ const SECTIONS: { title: string; body: Paragraph[] }[] = [
   },
 ];
 
-export default async function ConditionsGeneralesPage() {
-  const atHome = isHomeCountry(await getVisitorCountry());
-
+export default function ConditionsGeneralesPage() {
   return (
     <div className="pt-12 pb-8 sm:pt-14 sm:pb-10">
       <Container className="flex max-w-3xl flex-col gap-10">
@@ -102,25 +92,14 @@ export default async function ConditionsGeneralesPage() {
             <h2 className="text-ink text-[1.375rem] leading-tight">
               {section.title}
             </h2>
-            {section.body.map((paragraph) => {
-              const text =
-                typeof paragraph === "string" ? paragraph : paragraph.text;
-              if (
-                typeof paragraph !== "string" &&
-                paragraph.homeOnly &&
-                !atHome
-              ) {
-                return null;
-              }
-              return (
-                <p
-                  key={text}
-                  className="text-ink-soft text-[1rem] leading-relaxed"
-                >
-                  {fr(text)}
-                </p>
-              );
-            })}
+            {section.body.map((paragraph) => (
+              <p
+                key={paragraph}
+                className="text-ink-soft text-[1rem] leading-relaxed"
+              >
+                {fr(paragraph)}
+              </p>
+            ))}
           </section>
         ))}
       </Container>

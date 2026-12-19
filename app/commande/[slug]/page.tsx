@@ -4,10 +4,11 @@ import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getCurrentProfile } from "@/lib/auth/dal";
 import { phoneRequired } from "@/lib/checkout/rules";
-import { PRODUCT_KINDS, isProductAvailable } from "@/lib/catalog";
+import { PRODUCT_KINDS, isOrderableByLink } from "@/lib/catalog";
 import { getProduct } from "@/lib/catalog/live";
 import { productPath } from "@/lib/catalog/paths";
-import { getVisitorCountry } from "@/lib/geo";
+import { getVisitorCountry, isHomeCountry } from "@/lib/geo";
+import { dialCountryFor } from "@/lib/phone";
 import { formatPrice } from "@/lib/format";
 import { fr } from "@/lib/typography";
 import { Container } from "@/components/ui/section";
@@ -42,13 +43,12 @@ export default async function CommandePage({
   // remplies, les autres commandent avec leur nom, leur email et leur téléphone.
   const profile = await getCurrentProfile();
 
-  // Un produit réservé à un autre pays ne se commande pas depuis ce pays : on renvoie le
-  // visiteur vers la fiche, qui l'explique, au lieu d'une page introuvable.
+  // Une clé physique se commande de partout (un proche paie depuis l'étranger) ; un autre produit
+  // réservé à un pays renvoie vers sa fiche, qui l'explique, au lieu d'une page introuvable.
   const country = await getVisitorCountry();
   const product = await getProduct(slug);
   if (!product) notFound();
-  if (!isProductAvailable(product, country))
-    redirect(productPath(product.slug));
+  if (!isOrderableByLink(product, country)) redirect(productPath(product.slug));
 
   const buyer = profile
     ? {
@@ -182,6 +182,8 @@ export default async function CommandePage({
             phoneRequired={phoneRequired(product.delivery)}
             buyer={buyer}
             unitPrice={product.price}
+            abroad={country !== null && !isHomeCountry(country)}
+            dialCountry={dialCountryFor(country)}
           />
           <p className="text-ink-faint mt-6 flex items-start gap-2 text-xs leading-relaxed">
             <IconBouclier size={16} className="mt-px shrink-0" />
