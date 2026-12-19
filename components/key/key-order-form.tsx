@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { PositionButton } from "@/components/key/position-button";
 import { IconFleche, IconWhatsapp } from "@/components/icons";
 import {
   submitKeyOrderAction,
@@ -17,8 +18,13 @@ import {
 } from "@/lib/actions/key-order";
 import { formatPrice } from "@/lib/format";
 import { whatsappLink } from "@/lib/site";
-import { PAYMENT } from "@/lib/key-order/copy";
+import { PAYMENT, PLACE } from "@/lib/key-order/copy";
 import { OTHER_CITY, isOuagadougou } from "@/lib/key-order/city";
+import {
+  STATION_ANY,
+  STATION_CHOICES,
+  STATION_OTHER,
+} from "@/lib/key-order/delivery";
 import { cn } from "@/lib/utils";
 
 function Submit({
@@ -70,10 +76,10 @@ function Choice({
 }
 
 /**
- * Formulaire de commande de la clé : prénom, nom, numéro WhatsApp, ville, lieu de livraison, jour
- * voulu, nombre de clés, e-mail. Selon la ville : à Ouagadougou on LIVRE et le client choisit entre
- * payer à la livraison ou en ligne ; ailleurs on EXPÉDIE, après un paiement en ligne obligatoire. L'e-mail
- * n'est obligatoire que pour payer en ligne. Les valeurs saisies restent à l'écran en cas d'erreur ;
+ * Formulaire de commande de la clé : prénom, nom, numéro WhatsApp, ville, lieu de livraison ou gare, jour
+ * voulu, nombre de clés, e-mail. Selon la ville : à Ouagadougou on LIVRE (lieu, position facultative) et le
+ * client choisit entre payer à la livraison ou en ligne ; ailleurs on EXPÉDIE à une gare, après un paiement
+ * en ligne obligatoire. L'e-mail n'est obligatoire que pour payer en ligne. Les valeurs saisies restent à l'écran en cas d'erreur ;
  * toutes les règles sont refaites côté serveur (lib/actions/key-order.ts).
  */
 export function KeyOrderForm({
@@ -98,6 +104,7 @@ export function KeyOrderForm({
   );
   const [city, setCity] = useState("");
   const [otherCity, setOtherCity] = useState("");
+  const [station, setStation] = useState(STATION_ANY);
   const [when, setWhen] = useState<"asap" | "date">("asap");
   const [pay, setPay] = useState<"delivery" | "online">("delivery");
   const [quantity, setQuantity] = useState(1);
@@ -245,21 +252,70 @@ export function KeyOrderForm({
         ) : null}
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="key-address">Lieu de livraison</Label>
-        <Textarea
-          id="key-address"
-          name="address"
-          rows={2}
-          required
-          maxLength={300}
-          placeholder="Quartier et repère, par exemple : Cissin, près de la station"
-          className="min-h-20"
-          aria-invalid={bad("address")}
-          autoComplete="street-address"
-        />
-        <FieldError message={errors.address?.[0]} />
-      </div>
+      {/* À Ouagadougou : où livrer. Ailleurs : à quelle gare expédier. */}
+      {!known ? null : ouaga ? (
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="key-address">{PLACE.addressLabel}</Label>
+            <Textarea
+              id="key-address"
+              name="address"
+              rows={2}
+              required
+              maxLength={300}
+              placeholder={PLACE.addressPlaceholder}
+              className="min-h-20"
+              aria-invalid={bad("address")}
+              autoComplete="street-address"
+            />
+            <FieldError message={errors.address?.[0]} />
+          </div>
+          <PositionButton />
+        </div>
+      ) : (
+        <div
+          className={cn(
+            "grid grid-cols-1 gap-5",
+            station === STATION_OTHER && "sm:grid-cols-2",
+          )}
+        >
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="key-station">{PLACE.stationLabel}</Label>
+            <Select
+              id="key-station"
+              name="station"
+              value={station}
+              onChange={(event) => setStation(event.target.value)}
+              aria-invalid={bad("station")}
+              aria-describedby="key-station-aide"
+            >
+              {STATION_CHOICES.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </Select>
+            <p id="key-station-aide" className="text-ink-faint text-xs">
+              {PLACE.stationHint}
+            </p>
+            <FieldError message={errors.station?.[0]} />
+          </div>
+          {station === STATION_OTHER ? (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="key-otherStation">
+                {PLACE.otherStationLabel}
+              </Label>
+              <Input
+                id="key-otherStation"
+                name="otherStation"
+                required
+                maxLength={60}
+                aria-invalid={bad("station")}
+              />
+            </div>
+          ) : null}
+        </div>
+      )}
 
       {/* Livraison à Ouagadougou (paiement au choix) ou expédition (paiement en ligne obligatoire). */}
       {!known ? (

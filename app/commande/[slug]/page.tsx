@@ -8,6 +8,7 @@ import { PRODUCT_KINDS, isOrderableByLink } from "@/lib/catalog";
 import { getProduct } from "@/lib/catalog/live";
 import { productPath } from "@/lib/catalog/paths";
 import { getVisitorCountry } from "@/lib/geo";
+import { KEY_ORDER_PATH, KEY_SLUG } from "@/lib/key-order/path";
 import { formatPrice } from "@/lib/format";
 import { fr } from "@/lib/typography";
 import { Container } from "@/components/ui/section";
@@ -47,6 +48,9 @@ export default async function CommandePage({
   const country = await getVisitorCountry();
   const product = await getProduct(slug);
   if (!product) notFound();
+  // La clé de formations a son propre formulaire (ville, gare, paiement) : les relances et
+  // « Reprendre la commande » y arrivent aussi.
+  if (product.slug === KEY_SLUG) redirect(KEY_ORDER_PATH);
   if (!isOrderableByLink(product, country)) redirect(productPath(product.slug));
 
   const buyer = profile

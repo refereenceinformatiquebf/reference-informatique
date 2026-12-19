@@ -1,6 +1,6 @@
-import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
+import { keyTypeClass } from "@/components/key/fonts";
 import { KeyThanks } from "@/components/key/key-thanks";
 import { MetaEvent } from "@/components/marketing/meta-event";
 import { isOrderIdShape } from "@/lib/checkout/rules";
@@ -10,20 +10,10 @@ import {
   confirmationMessage,
   wishFromNote,
 } from "@/lib/key-order/rules";
+import { POSITION_PREFIX, splitAddress } from "@/lib/key-order/delivery";
 import { productParams } from "@/lib/meta-pixel";
 import { prisma } from "@/lib/prisma/client";
 import { whatsappLink } from "@/lib/site";
-
-const headingFont = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  variable: "--font-pack-heading",
-  display: "swap",
-});
-const bodyFont = Inter({
-  subsets: ["latin"],
-  variable: "--font-pack-body",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "Commande enregistrée",
@@ -70,9 +60,11 @@ export default async function KeyThanksPage({
   const firstName = order.profile.name.split(" ")[0] || order.profile.name;
   const reference = order.id.slice(0, 8).toUpperCase();
   const wish = wishFromNote(order.internalNote) ?? "le plus tôt possible";
+  // Le client voit son quartier ; le lien de sa position part avec son message à l'équipe.
+  const place = splitAddress(order.shippingAddress);
 
   return (
-    <div className={`pack-type ${headingFont.variable} ${bodyFont.variable}`}>
+    <div className={keyTypeClass}>
       <MetaEvent
         name="InitiateCheckout"
         params={productParams({
@@ -89,7 +81,7 @@ export default async function KeyThanksPage({
         quantity={order.quantity}
         total={order.amount}
         city={order.shippingCity}
-        address={order.shippingAddress}
+        address={place.map ? `${place.text} (position partagée)` : place.text}
         wish={wish}
         backHref={KEY_PATH}
         whatsappHref={whatsappLink(
@@ -98,7 +90,9 @@ export default async function KeyThanksPage({
             firstName,
             quantity: order.quantity,
             city: order.shippingCity,
-            address: order.shippingAddress,
+            address: place.map
+              ? `${place.text}\n${POSITION_PREFIX}${place.map}`
+              : place.text,
             wish,
           }),
         )}

@@ -15,9 +15,22 @@ import {
 } from "../lib/checkout/placeholder-email";
 import { buildPaymentReminderMessage } from "../lib/checkout/reminder-message";
 import { reminderMessageForOrder } from "../lib/checkout/reminder-message";
+import { afterPaymentSentence } from "../lib/email/templates/delivery-copy";
+import { isFocusPath } from "../lib/focus";
+import {
+  BF_STATIONS,
+  STATION_ANY,
+  STATION_CHOICES,
+  STATION_OTHER,
+  addressWithPosition,
+  parsePosition,
+  splitAddress,
+  stationLine,
+} from "../lib/key-order/delivery";
 import * as COPY from "../lib/key-order/copy";
 import {
   BF_CITIES,
+  KEY_ORDER_PATH,
   OTHER_CITY,
   confirmationMessage,
   decidePayment,
@@ -333,6 +346,119 @@ describe("livraison à Ouagadougou, expédition ailleurs ; paiement", () => {
   });
 });
 
+describe("gare (autres villes) et position (Ouagadougou)", () => {
+  const bobo = { city: "Bobo-Dioulasso", email: "awa@exemple.com" };
+
+  it("hors Ouagadougou : aucun lieu demandé, la gare choisie devient l'adresse d'expédition", () => {
+    const result = parse({ ...bobo, address: "", station: "TSR" });
+    assert.ok(result.success);
+    assert.equal(result.data.address, "Gare de préférence : TSR");
+  });
+
+  it("sans choix, ou avec un choix inconnu : « sans préférence »", () => {
+    for (const station of ["", STATION_ANY, "Compagnie inventée"]) {
+      const result = parse({ ...bobo, station });
+      assert.ok(result.success, station);
+      assert.equal(
+        result.data.address,
+        "Gare de préférence : sans préférence",
+        station,
+      );
+    }
+    assert.equal(
+      stationLine(undefined, undefined),
+      "Gare de préférence : sans préférence",
+    );
+    for (const name of BF_STATIONS) assert.ok(STATION_CHOICES.includes(name));
+    for (const named of ["TSR", "STAF", "SBTA", "Saramaya"]) {
+      assert.ok(STATION_CHOICES.includes(named), named);
+    }
+  });
+
+  it("« Autre gare » demande son nom", () => {
+    const missing = parse({ ...bobo, station: STATION_OTHER });
+    assert.ok(!missing.success);
+    assert.ok(missing.error.issues.some((i) => i.path[0] === "station"));
+    const named = parse({
+      ...bobo,
+      station: STATION_OTHER,
+      otherStation: "  Elitis   Express ",
+    });
+    assert.ok(named.success);
+    assert.equal(named.data.address, "Gare de préférence : Elitis Express");
+  });
+
+  it("à Ouagadougou la gare est ignorée et le lieu reste obligatoire", () => {
+    const result = parse({ station: "TSR" });
+    assert.ok(result.success);
+    assert.equal(result.data.address, "Cissin, près de la station");
+    const missing = parse({ address: "" });
+    assert.ok(!missing.success);
+    assert.ok(missing.error.issues.some((i) => i.path[0] === "address"));
+  });
+
+  it("la position s'ajoute au lieu, à Ouagadougou seulement, et se relit en lien de carte", () => {
+    const result = parse({ position: "12.371400,-1.519700" });
+    assert.ok(result.success);
+    assert.equal(
+      result.data.address,
+      "Cissin, près de la station\nPosition GPS : https://www.google.com/maps?q=12.371400,-1.519700",
+    );
+    assert.deepEqual(splitAddress(result.data.address), {
+      text: "Cissin, près de la station",
+      map: "https://www.google.com/maps?q=12.371400,-1.519700",
+    });
+    const shipped = parse({
+      ...bobo,
+      station: "STAF",
+      position: "12.371400,-1.519700",
+    });
+    assert.ok(shipped.success);
+    assert.equal(shipped.data.address, "Gare de préférence : STAF");
+  });
+
+  it("une position inutilisable est ignorée sans bloquer la commande", () => {
+    for (const position of [
+      "48.856600,2.352200",
+      "0,0",
+      "abc",
+      "12.37",
+      "12.37,-1.51,9",
+      "",
+    ]) {
+      assert.equal(parsePosition(position), null, position);
+      assert.equal(addressWithPosition("Cissin", position), "Cissin", position);
+      assert.equal(parse({ position }).success, true, position);
+    }
+  });
+
+  it("un lien tapé par un client n'est jamais rendu cliquable", () => {
+    for (const typed of [
+      "Cissin\nPosition GPS : https://exemple.com/piege",
+      "Position GPS : https://www.google.com/maps?q=12.3,-1.5&x=1",
+    ]) {
+      assert.equal(splitAddress(typed).map, null, typed);
+    }
+    assert.deepEqual(splitAddress(null), { text: "", map: null });
+  });
+
+  it("e-mail au client : livraison à Ouagadougou, expédition (sans délai promis) ailleurs", () => {
+    const home = afterPaymentSentence("cle-physique", {
+      city: "Ouagadougou",
+      address: addressWithPosition("Cissin", "12.371400,-1.519700"),
+    });
+    assert.match(home, /livrée gratuitement sous 24 à 48 h/);
+    assert.doesNotMatch(home, /google/);
+    const shipped = afterPaymentSentence("cle-physique", {
+      city: "Bobo-Dioulasso",
+      address: "Gare de préférence : TSR",
+    });
+    assert.match(shipped, /expédiée gratuitement vers Bobo-Dioulasso/);
+    assert.match(shipped, /Gare de préférence : TSR/);
+    assert.doesNotMatch(shipped, /24 à 48/);
+  });
+});
+
 describe("relance d'une clé à payer à la livraison", () => {
   const order = {
     status: "EN_ATTENTE",
@@ -520,6 +646,7 @@ describe("la page", () => {
   it("le prix et le contenu viennent du catalogue : aucun prix écrit en dur dans la page ni dans les textes", () => {
     for (const file of [
       "app/cle-formations-completes/page.tsx",
+      "app/cle-formations-completes/commander/page.tsx",
       "lib/key-order/copy.ts",
       "components/key/key-order-form.tsx",
     ]) {
@@ -527,18 +654,54 @@ describe("la page", () => {
     }
   });
 
-  it("une seule page, la même pour tous, formulaire compris ; non indexée hors Burkina", () => {
+  it("la même page pour tous ; non indexée hors Burkina", () => {
     const page = read("app/cle-formations-completes/page.tsx");
     assert.doesNotMatch(page, /canOrder/);
-    assert.match(page, /<KeyOrderForm/);
     assert.match(page, /robots: abroad/);
+  });
+
+  it("« Je commande » ouvre la page du formulaire : plus de formulaire ni de saut en bas de page", () => {
+    const page = read("app/cle-formations-completes/page.tsx");
+    assert.doesNotMatch(page, /<KeyOrderForm/);
+    assert.doesNotMatch(page, /href="#commander"/);
+    // Trois boutons et la barre collée : chargement complet (la position y est alors autorisée).
+    assert.equal(page.match(/<a href=\{KEY_ORDER_PATH\}>/g)?.length, 3);
+    assert.match(page, /href=\{KEY_ORDER_PATH\}\s+reload/);
+    assert.match(page, /id="commander"/);
+
+    const order = read("app/cle-formations-completes/commander/page.tsx");
+    assert.match(order, /<KeyOrderForm/);
+    assert.match(order, /export const dynamic = "force-dynamic"/);
+    assert.match(order, /robots: \{ index: false, follow: false \}/);
+    assert.equal(KEY_ORDER_PATH, "/cle-formations-completes/commander");
+    assert.equal(isFocusPath(KEY_ORDER_PATH), true);
+    assert.equal(isFocusPath("/cle-formations-completes/merci"), false);
+  });
+
+  it("l'ancien formulaire /commande de cette clé mène à la même page (relances, espace client)", () => {
+    assert.match(
+      read("app/commande/[slug]/page.tsx"),
+      /if \(product\.slug === KEY_SLUG\) redirect\(KEY_ORDER_PATH\)/,
+    );
+  });
+
+  it("la position n'est autorisée que sur la page du formulaire", () => {
+    const config = read("next.config.ts");
+    assert.equal(config.match(/geolocation=\(self\)/g)?.length, 1);
+    assert.equal(config.match(/geolocation=\(\)/g)?.length, 1);
+    const route = config.indexOf(`source: "${KEY_ORDER_PATH}"`);
+    // La règle la plus précise est écrite APRÈS la règle générale : c'est elle qui l'emporte.
+    assert.ok(route > config.indexOf("geolocation=()"));
+    assert.ok(config.indexOf("geolocation=(self)") > route);
   });
 
   it("le site est fait pour le Burkina : aucune mention de l'étranger ni d'un proche", () => {
     for (const file of [
       "lib/key-order/copy.ts",
       "app/cle-formations-completes/page.tsx",
+      "app/cle-formations-completes/commander/page.tsx",
       "components/key/key-order-form.tsx",
+      "components/key/position-button.tsx",
       "app/commande/[slug]/order-form.tsx",
     ]) {
       assert.doesNotMatch(

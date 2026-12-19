@@ -17,12 +17,15 @@ export function StickyBuyBar({
   name,
   price,
   hideWhileVisible,
+  reload,
 }: {
   href: string;
   label: string;
   name: string;
   price: string;
   hideWhileVisible: string[];
+  /** Ouvre la page visée par un chargement complet (ses réglages de sécurité s'appliquent). */
+  reload?: boolean;
 }) {
   // null tant que l'état n'est pas connu : la barre reste cachée, sans clignoter.
   const [inView, setInView] = useState<number | null>(null);
@@ -67,7 +70,11 @@ export function StickyBuyBar({
           </p>
         </div>
         <Button asChild size="lg" className="font-display shrink-0 text-base">
-          <Link href={href}>{label}</Link>
+          {reload ? (
+            <a href={href}>{label}</a>
+          ) : (
+            <Link href={href}>{label}</Link>
+          )}
         </Button>
       </div>
     </div>

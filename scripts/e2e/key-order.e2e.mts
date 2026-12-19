@@ -167,7 +167,7 @@ try {
       ok("Ouagadougou, « payer en ligne » sans e-mail : refusé aussi", () => {
         assert.throws(() => parse({ pay: "online" }));
       });
-      const online = parse({ city: "Bobo-Dioulasso", ...clientWithEmail });
+      const online = parse({ city: "Bobo-Dioulasso", station: "TSR", ...clientWithEmail });
       ok("règles : expédition + paiement en ligne imposé, même si le formulaire dit « à la livraison »", () => {
         assert.equal(online.mode, "expedition");
         assert.equal(online.payment, "online");
@@ -196,6 +196,7 @@ try {
         assert.equal(onlineOrder.channel, "BOUTIQUE");
         assert.equal(onlineOrder.paymentProvider, "SASPAY");
         assert.equal(onlineOrder.shippingCity, "Bobo-Dioulasso");
+        assert.equal(onlineOrder.shippingAddress, "Gare de préférence : TSR");
         assert.equal(onlineOrder.amount, product.price);
         assert.match(onlineOrder.internalNote ?? "", /Expédition vers Bobo-Dioulasso/);
         assert.equal(wishFromNote(onlineOrder.internalNote), "le plus tôt possible");
@@ -210,7 +211,7 @@ try {
         profileId: client.id,
         productId: row.id,
         unitPrice: product.price,
-        input: parse(),
+        input: parse({ position: "12.371400,-1.519700" }),
         signals,
         db: tx,
       });
@@ -221,6 +222,10 @@ try {
         assert.equal(backToDelivery.channel, "WHATSAPP");
         assert.equal(backToDelivery.paymentProvider, "WHATSAPP_MANUAL");
         assert.equal(backToDelivery.shippingCity, "Ouagadougou");
+        assert.match(
+          backToDelivery.shippingAddress ?? "",
+          /^Cissin, près de la station\nPosition GPS : https:\/\/www\.google\.com\/maps\?q=12\.371400,-1\.519700$/,
+        );
       });
 
       // 6. Une fois payée (« Valider » ou paiement en ligne), elle quitte la liste de l'assistant

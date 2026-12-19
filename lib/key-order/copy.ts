@@ -51,6 +51,23 @@ export const PAYMENT = {
   totalDelivery: "À payer à la livraison",
 };
 
+/** Textes du lieu de livraison (Ouagadougou) et de la gare (autres villes). */
+export const PLACE = {
+  addressLabel: "Lieu de livraison",
+  addressPlaceholder:
+    "Quartier et repère, par exemple : Cissin, près de la station",
+  button: "Ajouter ma position (facultatif)",
+  hint: "Pratique pour le livreur, si vous êtes à l'endroit où livrer.",
+  loading: "Recherche de votre position…",
+  done: "Position ajoutée",
+  remove: "Retirer",
+  failed:
+    "Position non récupérée. Ce n'est pas grave : votre quartier et un repère suffisent.",
+  stationLabel: "Gare de préférence",
+  stationHint: "Nous vous confirmons la gare sur WhatsApp avant d'expédier.",
+  otherStationLabel: "Nom de la gare",
+};
+
 export const STATS: { value: string; label: string }[] = [
   { value: CLIENTS_CLAIM, label: "clients satisfaits" },
   { value: "11", label: "formations" },
@@ -231,7 +248,7 @@ export const STEPS = {
   items: [
     {
       title: "Vous remplissez le formulaire",
-      text: "Une minute suffit : votre nom, votre numéro WhatsApp, votre ville, votre adresse et le jour qui vous arrange.",
+      text: "Une minute suffit : votre nom, votre numéro WhatsApp, votre ville, puis votre quartier à Ouagadougou ou votre gare de préférence ailleurs.",
     },
     {
       title: "Vous choisissez comment payer",
@@ -239,7 +256,7 @@ export const STEPS = {
     },
     {
       title: "Nous vous contactons sur WhatsApp",
-      text: "Nous confirmons avec vous l'adresse et le jour de livraison ou d'expédition.",
+      text: "Nous confirmons avec vous le lieu ou la gare, et le jour de livraison ou d'expédition.",
     },
     {
       title: "Vous recevez votre clé, vous apprenez",
@@ -265,6 +282,15 @@ export const FORM = {
   submit: "Je commande ma clé",
   legal:
     "En commandant, vous acceptez nos conditions générales de vente. Vos informations ne servent qu'à vous livrer.",
+};
+
+/** La page du formulaire, ouverte par tous les boutons « Je commande ». */
+export const ORDER_PAGE = {
+  back: "Retour à la présentation",
+  question: "Une question avant de commander ?",
+  questionCta: "Écrivez-nous sur WhatsApp",
+  questionMessage:
+    "Bonjour, j'ai une question avant de commander la Clé de Formations Complètes.",
 };
 
 export const FINAL = {

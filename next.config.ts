@@ -72,6 +72,17 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // Seul le formulaire de la clé peut demander la position du client (bouton facultatif
+        // « Ajouter ma position ») : partout ailleurs la géolocalisation reste interdite.
+        source: "/cle-formations-completes/commander",
+        headers: [
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=(self)",
+          },
+        ],
+      },
+      {
         // Aperçu du PDF d'une attestation dans la fiche de l'administration :
         // seul le site lui-même peut l'afficher dans un cadre (jamais un site tiers).
         // Pas de `object-src 'none'` sur un PDF : il empêche le lecteur PDF de

@@ -23,6 +23,7 @@ import { getClientEmail } from "@/lib/orders";
 import { displayPhone } from "@/lib/phone";
 import { reminderMessageForOrder } from "@/lib/checkout/reminder-message";
 import { modeFromNote, wishFromNote } from "@/lib/key-order/rules";
+import { STATION_PREFIX, splitAddress } from "@/lib/key-order/delivery";
 import { buildManualEmailPrefill } from "@/lib/admin/manual-email";
 import { isManualEmailConfigured } from "@/lib/email/manual-fallback";
 import {
@@ -77,6 +78,7 @@ export default async function AdminOrderDetailPage({
   // Jour de livraison voulu par le client (formulaire de la page de la clé), écrit dans la note.
   const wantedDay = wishFromNote(order.internalNote);
   const wantedMode = modeFromNote(order.internalNote);
+  const place = splitAddress(order.shippingAddress);
   const now = new Date();
   const pendingSince = now.getTime() - order.createdAt.getTime();
   const pendingLong = pendingSince > 24 * 60 * 60 * 1000;
@@ -293,10 +295,22 @@ export default async function AdminOrderDetailPage({
                     value: shippingPhone ?? "—",
                   },
                   {
-                    label: "Adresse et repère",
+                    label: place.text.startsWith(STATION_PREFIX)
+                      ? "Expédition"
+                      : "Adresse et repère",
                     value: (
                       <span className="whitespace-pre-wrap">
-                        {order.shippingAddress ?? "—"}
+                        {place.text || "—"}
+                        {place.map ? (
+                          <a
+                            href={place.map}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-brand-text mt-1 block font-semibold underline underline-offset-4"
+                          >
+                            Ouvrir la position sur la carte
+                          </a>
+                        ) : null}
                       </span>
                     ),
                   },

@@ -1,4 +1,5 @@
 import { Button, Text } from "@react-email/components";
+import { splitAddress } from "@/lib/key-order/delivery";
 import {
   EmailLayout,
   emailButtonStyle,
@@ -69,8 +70,16 @@ export function NewOrderAdminEmail({
       {shipping ? (
         <Text style={emailTextStyle}>
           <strong style={emailStrongStyle}>Livraison</strong> : {shipping.city},{" "}
-          {shipping.address}
+          {splitAddress(shipping.address).text}
           <br />
+          {splitAddress(shipping.address).map ? (
+            <>
+              <a href={splitAddress(shipping.address).map as string}>
+                Ouvrir la position sur la carte
+              </a>
+              <br />
+            </>
+          ) : null}
           Téléphone de livraison : {shipping.phone}
         </Text>
       ) : null}

@@ -1,6 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Badge } from "@/components/ui/badge";
@@ -8,13 +7,14 @@ import { Button } from "@/components/ui/button";
 import { FaqList } from "@/components/ui/faq-list";
 import { Container, Eyebrow, IconChip } from "@/components/ui/section";
 import { JsonLd } from "@/components/json-ld";
-import { KeyOrderForm } from "@/components/key/key-order-form";
+import { Check } from "@/components/key/check";
+import { keyTypeClass } from "@/components/key/fonts";
 import { ModuleTile } from "@/components/key/module-tile";
 import { StepsGrid } from "@/components/shop/steps-grid";
 import { StickyBuyBar } from "@/components/shop/sticky-buy-bar";
 import { MetaEvent } from "@/components/marketing/meta-event";
 import { Icon } from "@/components/icons/icon-by-key";
-import { IconCoche, IconFleche, IconWhatsapp } from "@/components/icons";
+import { IconFleche, IconWhatsapp } from "@/components/icons";
 import { discountPercent, isProductAvailable } from "@/lib/catalog";
 import { getProduct } from "@/lib/catalog/live";
 import { getVisitorCountry } from "@/lib/geo";
@@ -22,13 +22,10 @@ import { formatPrice } from "@/lib/format";
 import { productParams } from "@/lib/meta-pixel";
 import { SITE, whatsappLink } from "@/lib/site";
 import { fr } from "@/lib/typography";
-import { dayOf } from "@/lib/availability/rules";
-import { MAX_KEY_QUANTITY } from "@/lib/validations/order";
 import {
   BOX,
   EXCEL,
   FINAL,
-  FORM,
   HERO,
   KNOW,
   MODULES,
@@ -42,25 +39,11 @@ import {
   WHY,
 } from "@/lib/key-order/copy";
 import {
-  BF_CITIES,
+  KEY_ORDER_PATH,
   KEY_PATH,
   KEY_SLUG,
-  deliveryBounds,
   mergeFaq,
 } from "@/lib/key-order/rules";
-
-// Typographie des pages de vente (règles .pack-type dans app/globals.css) : titres en
-// Plus Jakarta Sans, texte en Inter, chargées sur cette page seulement.
-const headingFont = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  variable: "--font-pack-heading",
-  display: "swap",
-});
-const bodyFont = Inter({
-  subsets: ["latin"],
-  variable: "--font-pack-body",
-  display: "swap",
-});
 
 export async function generateMetadata(): Promise<Metadata> {
   const product = await getProduct(KEY_SLUG);
@@ -123,24 +106,10 @@ function SectionTitle({
   );
 }
 
-function Check({ light }: { light?: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={`mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full ${
-        light ? "bg-white/15 text-white" : "bg-success-bg text-success-text"
-      }`}
-    >
-      <IconCoche size={13} />
-    </span>
-  );
-}
-
 export default async function KeyLandingPage() {
   const product = await getProduct(KEY_SLUG);
   if (!product) notFound();
 
-  const bounds = deliveryBounds(dayOf(new Date()));
   const percent = discountPercent(product);
   const saving = product.compareAtPrice
     ? product.compareAtPrice - product.price
@@ -175,9 +144,7 @@ export default async function KeyLandingPage() {
   };
 
   return (
-    <div
-      className={`pack-type pb-24 lg:pb-0 ${headingFont.variable} ${bodyFont.variable}`}
-    >
+    <div className={keyTypeClass}>
       <JsonLd data={productJsonLd} />
       <MetaEvent name="ViewContent" params={productParams(product)} />
 
@@ -237,10 +204,10 @@ export default async function KeyLandingPage() {
                   className="font-display mt-5 min-h-14 w-full text-base"
                   id="hero-cta"
                 >
-                  <Link href="#commander">
+                  <a href={KEY_ORDER_PATH}>
                     {fr(HERO.cta)}
                     <IconFleche size={18} />
-                  </Link>
+                  </a>
                 </Button>
                 <ul className="text-ink-soft mt-4 flex flex-col gap-2 text-sm">
                   {HERO.bullets.map((line) => (
@@ -410,11 +377,12 @@ export default async function KeyLandingPage() {
               variant="inverse"
               size="lg"
               className="font-display mt-6 min-h-14 w-full text-base sm:w-auto"
+              id="excel-cta"
             >
-              <Link href="#commander">
+              <a href={KEY_ORDER_PATH}>
                 {fr(HERO.cta)}
                 <IconFleche size={18} />
-              </Link>
+              </a>
             </Button>
           </div>
 
@@ -543,80 +511,29 @@ export default async function KeyLandingPage() {
         </Container>
       </section>
 
-      {/* ============================ Commande ============================ */}
+      {/* ============================ Dernier appel ============================ */}
+      {/* L'ancienne ancre « #commander » (liens déjà partagés) arrive ici, sur le bouton. */}
       <section
         id="commander"
-        className="bg-paper border-line scroll-mt-4 border-t py-12 sm:py-16"
+        className="bg-brand-900 py-12 text-white sm:py-16"
       >
-        <Container className="max-w-5xl">
-          <SectionTitle
-            eyebrow={FORM.eyebrow}
-            title={FORM.title}
-            lead={FORM.lead}
-            center
-          />
-          <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-10">
-            <aside className="border-line bg-paper-raised h-fit rounded-2xl border p-6 lg:sticky lg:top-6">
-              <div className="flex items-center gap-4">
-                <Image
-                  src="/produits/cles/cle-formations-completes-usb.webp"
-                  alt=""
-                  width={220}
-                  height={720}
-                  className="h-28 w-auto shrink-0"
-                />
-                <div className="min-w-0">
-                  <p className="text-ink leading-snug font-semibold">
-                    {fr(product.name)}
-                  </p>
-                  <p className="text-ink-soft mt-1 text-sm">
-                    {fr("Clé USB HP 64 Go · 11 formations")}
-                  </p>
-                  <p className="font-display text-ink tabular mt-2 text-[1.5rem] leading-none">
-                    {price}
-                  </p>
-                  {product.compareAtPrice ? (
-                    <p className="text-ink-faint tabular text-sm line-through">
-                      {formatPrice(product.compareAtPrice)}
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-              <ul className="border-line mt-5 flex flex-col gap-2.5 border-t pt-5 text-sm">
-                {[
-                  ...HERO.bullets,
-                  "Une vraie personne vous répond sur WhatsApp",
-                ].map((line) => (
-                  <li key={line} className="flex items-start gap-2.5">
-                    <Check />
-                    <span className="text-ink min-w-0">{fr(line)}</span>
-                  </li>
-                ))}
-              </ul>
-            </aside>
-
-            <div className="border-line bg-paper shadow-card rounded-2xl border p-5 sm:p-8">
-              <KeyOrderForm
-                unitPrice={product.price}
-                maxQuantity={MAX_KEY_QUANTITY}
-                bounds={bounds}
-                cities={BF_CITIES}
-                submitLabel={fr(FORM.submit)}
-                legal={fr(FORM.legal)}
-              />
-            </div>
-          </div>
-        </Container>
-      </section>
-
-      {/* ============================ Dernier appel ============================ */}
-      <section className="bg-brand-900 py-12 text-white sm:py-16">
         <Container className="max-w-3xl text-center">
           <h2 className="text-[1.75rem] text-white sm:text-[2.25rem]">
             {fr(FINAL.title)}
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-[1.0625rem] leading-[1.7] text-white/80">
             {fr(FINAL.text)}
+          </p>
+          <p className="mt-6 flex flex-wrap items-baseline justify-center gap-x-3">
+            <span className="font-display tabular text-[2rem] leading-none text-white">
+              {price}
+            </span>
+            {product.compareAtPrice ? (
+              <span className="tabular text-lg text-white/60 line-through">
+                <span className="sr-only">Prix habituel : </span>
+                {formatPrice(product.compareAtPrice)}
+              </span>
+            ) : null}
           </p>
           <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Button
@@ -626,10 +543,10 @@ export default async function KeyLandingPage() {
               className="font-display min-h-14 w-full text-base sm:w-auto"
               id="final-cta"
             >
-              <Link href="#commander">
+              <a href={KEY_ORDER_PATH}>
                 {fr(FINAL.cta)}
                 <IconFleche size={18} />
-              </Link>
+              </a>
             </Button>
             <Button
               asChild
@@ -674,11 +591,12 @@ export default async function KeyLandingPage() {
 
       <div className="lg:hidden">
         <StickyBuyBar
-          href="#commander"
+          href={KEY_ORDER_PATH}
+          reload
           label="Commander"
           name={product.name}
           price={price}
-          hideWhileVisible={["hero-cta", "commander", "final-cta"]}
+          hideWhileVisible={["hero-cta", "excel-cta", "commander"]}
         />
       </div>
     </div>

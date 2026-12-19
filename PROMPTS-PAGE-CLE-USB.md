@@ -137,6 +137,12 @@ Règle : lib/catalog/index.ts isOrderableByLink (clé physique = commandable de 
 Interdits (le propriétaire l'a demandé) : tout message, champ ou question qui parle d'un visiteur à l'étranger ou d'un proche. La page et le formulaire sont ceux du Burkina : numéro +226, livraison, paiement.
 ```
 
+## 4 quater. Page de commande, gare, position (chantier 10)
+
+```
+Tous les boutons « Je commande » ouvrent une AUTRE page, /cle-formations-completes/commander (sans menu ni pied de page) : jamais de saut vers un formulaire en bas. Hors Ouagadougou : pas de « lieu de livraison », mais une « gare de préférence » (Sans préférence, TSR, STAF, Rakieta, Rahimo, Saramaya, SBTA, TCV, Autre gare). À Ouagadougou : le lieu reste obligatoire, avec un bouton FACULTATIF « Ajouter ma position » (géolocalisation autorisée sur cette seule page). Gare et position s'écrivent dans l'adresse de livraison de la commande : aucune colonne en plus.
+```
+
 ## 5. Mesure, pays, sans distraction
 
 ```

@@ -1,4 +1,6 @@
 import type { DeliveryMode } from "@/lib/catalog/types";
+import { isOuagadougou } from "@/lib/key-order/city";
+import { splitAddress } from "@/lib/key-order/delivery";
 
 /**
  * Phrases communes aux emails, selon la façon dont le client reçoit son
@@ -11,9 +13,13 @@ export function afterPaymentSentence(
 ) {
   switch (mode) {
     case "cle-physique":
-      return shipping
-        ? `votre clé USB vous est livrée gratuitement sous 24 à 48 h à l'adresse indiquée (${shipping.city}, ${shipping.address}).`
-        : "votre clé USB vous est livrée gratuitement sous 24 à 48 h.";
+      if (!shipping) {
+        return "votre clé USB vous est livrée gratuitement sous 24 à 48 h.";
+      }
+      // Hors Ouagadougou la clé est expédiée : aucun délai promis, il est convenu sur WhatsApp.
+      return isOuagadougou(shipping.city)
+        ? `votre clé USB vous est livrée gratuitement sous 24 à 48 h à l'adresse indiquée (${shipping.city}, ${splitAddress(shipping.address).text}).`
+        : `votre clé USB est expédiée gratuitement vers ${shipping.city} (${splitAddress(shipping.address).text}) : nous vous contactons sur WhatsApp pour convenir de l'expédition.`;
     case "manuel":
       return "notre équipe vous contacte sur WhatsApp pour vous remettre votre accès.";
     case "licence-edn":

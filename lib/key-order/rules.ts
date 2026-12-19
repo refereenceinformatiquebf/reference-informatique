@@ -6,8 +6,9 @@ import { z } from "zod";
 import { addDays, dateOf, isDay, type Day } from "@/lib/availability/rules";
 import { MAX_KEY_QUANTITY } from "@/lib/validations/order";
 import { BF_CITIES, OTHER_CITY, isOuagadougou } from "./city";
+import { STATION_OTHER, addressWithPosition, stationLine } from "./delivery";
 
-export { KEY_PATH, KEY_SLUG } from "./path";
+export { KEY_ORDER_PATH, KEY_PATH, KEY_SLUG } from "./path";
 
 export { BF_CITIES, OTHER_CITY, isOuagadougou };
 
@@ -46,6 +47,7 @@ export type KeyOrderInput = {
   /** Huit chiffres, sans indicatif. */
   phone: string;
   city: string;
+  /** Quartier et repère (et position) à Ouagadougou ; gare de préférence ailleurs. */
   address: string;
   wish: DeliveryWish;
   quantity: number;
@@ -60,6 +62,7 @@ export type KeyOrderField =
   | "phone"
   | "city"
   | "address"
+  | "station"
   | "date"
   | "quantity"
   | "email";
@@ -86,14 +89,20 @@ export function keyOrderSchema(today: Day) {
         .transform((value) => parseBurkinaPhone(value) as string),
       city: z.string().trim().min(2, { error: "Choisissez votre ville." }),
       otherCity: z.string().trim().max(60).optional(),
+      // À Ouagadougou seulement (vérifié plus bas, selon la ville).
       address: z
         .string()
         .trim()
-        .min(5, {
-          error:
-            "Indiquez votre quartier et un repère (par exemple « Cissin, près de la station »).",
-        })
-        .max(300, { error: "300 caractères au maximum." }),
+        .max(300, { error: "300 caractères au maximum." })
+        .optional(),
+      position: z.string().trim().max(60).optional(),
+      // Hors Ouagadougou seulement : la gare où envoyer le colis.
+      station: z.string().trim().max(60).optional(),
+      otherStation: z
+        .string()
+        .trim()
+        .max(60, { error: "60 caractères au maximum." })
+        .optional(),
       when: z.enum(["asap", "date"]),
       date: z.string().trim().optional(),
       // Ce que le client a choisi. Le serveur le REDÉCIDE : hors Ouagadougou, le paiement est toujours en ligne.
@@ -125,9 +134,31 @@ export function keyOrderSchema(today: Day) {
           message: "Indiquez le nom de votre ville.",
         });
       }
-      // Le paiement en ligne a besoin d'une adresse e-mail (page de paiement et reçu).
       const city =
         value.city === OTHER_CITY ? (value.otherCity ?? "") : value.city;
+      // Ouagadougou : on livre, il faut le lieu. Ailleurs : on expédie à une gare.
+      if (isOuagadougou(city) && (value.address ?? "").length < 5) {
+        context.addIssue({
+          code: "custom",
+          path: ["address"],
+          message:
+            "Indiquez votre quartier et un repère (par exemple « Cissin, près de la station »).",
+        });
+      }
+      if (
+        city &&
+        !isOuagadougou(city) &&
+        value.station === STATION_OTHER &&
+        (value.otherStation ?? "").length < 2
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["station"],
+          message:
+            "Indiquez le nom de la gare, ou choisissez « Sans préférence ».",
+        });
+      }
+      // Le paiement en ligne a besoin d'une adresse e-mail (page de paiement et reçu).
       if (decidePayment(city, value.pay) === "online" && value.email === null) {
         context.addIssue({
           code: "custom",
@@ -157,7 +188,9 @@ export function keyOrderSchema(today: Day) {
         lastName: value.lastName,
         phone: value.phone,
         city,
-        address: value.address,
+        address: isOuagadougou(city)
+          ? addressWithPosition(value.address as string, value.position)
+          : stationLine(value.station, value.otherStation),
         wish:
           value.when === "date"
             ? { kind: "date", day: value.date as Day }
