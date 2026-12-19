@@ -41,7 +41,7 @@ Cible : `C:\reference-informatique\reference-informatique-v2`, adresse `/cle-for
 
 | #   | Constat                                                                                 | Décision / valeur appliquée                                                                                                                                                                                        |
 | --- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| D1  | L'affiche dit « 64 GIGA » sur la clé mais « clé USB de 32 Giga » dans la ligne PROMO    | **Clé de 64 Go.** La page dit 64 Go. L'affiche (image) reste à corriger par le propriétaire : elle est affichée sur la page                                                                                        |
+| D1  | L'affiche dit « 64 GIGA » sur la clé mais « clé USB de 32 Giga » dans la ligne PROMO    | **Clé de 64 Go.** La page dit 64 Go. Image de l’affiche corrigée à sa demande (« 64 Giga »).                                                                                                                       |
 | D2  | Livres PDF : « plus de 100 » (affiche) contre « plus de 1550 » (texte Facebook)         | **Exactement 100 livres** : « +100 livres PDF », jamais « plus de 100 » (un test le vérifie)                                                                                                                       |
 | D3  | « +1000 clients satisfaits » (affiche), « classée meilleure » (affiche)                 | **« Plus de 1 700 clients satisfaits »** (affiché « 1 700+ ») ; le classement « meilleure » n'est pas repris (invérifiable)                                                                                        |
 | D4  | Le texte Facebook dit « depuis votre téléphone »                                        | **Aucune mention du téléphone ni d'OTG** sur la page (un test le vérifie)                                                                                                                                          |
@@ -56,7 +56,7 @@ Cible : `C:\reference-informatique\reference-informatique-v2`, adresse `/cle-for
 Encore ouverts (à décider par le propriétaire) :
 
 - **Délai et coût de l'expédition hors Ouagadougou** : non donnés. La page dit « expédition gratuite » (comme sur l'affiche) et « nous vous indiquons le délai sur WhatsApp ». Aucun délai n'est promis.
-- **Affiche** : corriger « 32 Giga » en « 64 Go » (image `public/produits/cles/cle-formations-completes.jpg`, ne pas la modifier sans son accord).
+- **Affiche** : « 32 Giga » corrigé en « 64 Giga » le 19 déc., à sa demande (image `public/produits/cles/cle-formations-completes.jpg`).
 - **Autres textes du site** (CGV, FAQ générale, e-mails, fiche du catalogue `keys.ts`) disent encore « 24 à 48 h partout » : à aligner avec la règle livraison / expédition si le propriétaire confirme.
 - **Essai réel** : une commande d'essai à Ouagadougou (livraison) et un paiement en ligne réel n'ont pas été faits par l'équipe de développement ; à faire depuis un téléphone au Burkina, puis « Annuler la commande » dans l'administration.
 
