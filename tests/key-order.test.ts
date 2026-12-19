@@ -831,6 +831,27 @@ describe("les textes", () => {
     }
   });
 
+  it("aucune attestation ni « haute définition » promise pour cette clé (demande du propriétaire)", () => {
+    const product = KEYS.find(
+      (item) => item.slug === "cle-formations-completes",
+    );
+    assert.ok(product);
+    const published = JSON.stringify([
+      product,
+      COPY.WHY,
+      COPY.BOX,
+      COPY.KNOW,
+      COPY.PAGE_FAQ,
+      COPY.MODULE_OUTCOMES,
+      COPY.EXCEL,
+      COPY.SOLUTION,
+      COPY.STEPS,
+      COPY.HERO,
+      COPY.FINAL,
+    ]);
+    assert.doesNotMatch(published, /attestation|haute définition|\bHD\b/i);
+  });
+
   it("les chiffres du propriétaire : plus de 1 700 clients, 100 livres, aucune mention du téléphone", () => {
     assert.equal(COPY.CLIENTS_CLAIM, "1 700+");
     assert.ok(

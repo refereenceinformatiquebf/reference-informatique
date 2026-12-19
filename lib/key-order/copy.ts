@@ -211,11 +211,6 @@ export const WHY = {
       text: "Des vidéos complètes et des manuels PDF, du niveau débutant au niveau avancé.",
     },
     {
-      icon: "certificat" as IconKey,
-      title: "Une attestation de formation",
-      text: "Après chaque module terminé, vous recevez une attestation qui prouve ce que vous avez appris.",
-    },
-    {
       icon: "livraison" as IconKey,
       title: "Livrée ou expédiée, gratuitement",
       text: "À Ouagadougou, nous vous livrons à domicile ou au bureau. Dans les autres villes, nous expédions la clé. Dans les deux cas, vous ne payez rien pour la livraison.",
@@ -235,7 +230,6 @@ export const BOX = {
     "Une clé USB HP de 64 Go (USB 3.0), prête à brancher",
     "11 formations en vidéos complètes, avec leurs manuels PDF",
     "+100 livres PDF pour entreprendre",
-    "Une attestation de formation après chaque module terminé",
     "L'assistance WhatsApp après votre achat",
     "La livraison à Ouagadougou ou l'expédition vers les autres villes, gratuite",
   ],
@@ -267,7 +261,6 @@ export const STEPS = {
 export const KNOW = {
   title: "À savoir avant de commander",
   items: [
-    "La clé délivre une attestation de formation, pas un diplôme d'État.",
     "Elle se branche sur un ordinateur Windows ou Mac.",
     "La livraison est gratuite, et uniquement au Burkina Faso : livraison à Ouagadougou, expédition vers les autres villes.",
     "À Ouagadougou, vous pouvez payer à la livraison. Dans les autres villes, la clé est expédiée une fois le paiement en ligne effectué.",

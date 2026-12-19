@@ -77,7 +77,6 @@ export const KEYS: Product[] = [
       "Vidéos complètes et manuels PDF",
       "Fonctionne sans internet : vous branchez, vous apprenez",
       "Accès à vie : la clé est à vous, pour toujours",
-      "Une attestation de formation après chaque module terminé",
       "Contenus mis à jour sans frais supplémentaires",
       "Assistance WhatsApp après l'achat",
       "Livraison gratuite partout au Burkina Faso",
@@ -154,9 +153,7 @@ export const KEYS: Product[] = [
       "Enseignants qui veulent des présentations professionnelles",
       "Toute personne qui veut être à l'aise avec l'informatique",
     ],
-    notForWho: [
-      "Cette clé ne délivre pas de diplôme officiel : l'attestation prouve que vous avez suivi la formation, elle ne remplace pas un diplôme d'État.",
-    ],
+    notForWho: ["Cette clé ne délivre pas de diplôme officiel."],
     faq: [
       {
         question: "Combien de temps ai-je accès au contenu ?",
@@ -174,11 +171,6 @@ export const KEYS: Product[] = [
         question: "Les formations conviennent-elles aux débutants ?",
         answer:
           "Oui. Chaque module commence à zéro et progresse jusqu'au niveau avancé.",
-      },
-      {
-        question: "Y a-t-il une attestation à la fin ?",
-        answer:
-          "Oui, une attestation de formation est disponible après chaque module terminé.",
       },
       faqPerte,
       faqSupport,
