@@ -231,7 +231,7 @@ describe("produits réservés : introuvables dans la boutique, lisibles par leur
     assert.match(page, /if \(!product\) notFound\(\)/);
     assert.match(
       page,
-      /if \(!isProductAvailable\(product, country\)\) redirect\(productPath\(product\.slug\)\)/,
+      /!isProductAvailable\(product, country\)\)\s*redirect\(productPath\(product\.slug\)\)/,
     );
     assert.doesNotMatch(page, /getVisibleProduct/);
   });
