@@ -31,6 +31,7 @@ import { trackingUrlFor } from "@/lib/checkout/access";
 import { sendMetaPurchaseEvent } from "@/lib/meta-capi";
 import { SITE } from "@/lib/site";
 import { isPlaceholderEmail } from "@/lib/checkout/placeholder-email";
+import { keyNoteSummary } from "@/lib/key-order/rules";
 
 /* ----------------------------- Historique ----------------------------- */
 
@@ -463,6 +464,7 @@ async function notifyPaymentConfirmed(orderId: string) {
       quantity: order.quantity,
       channel: order.channel,
       shipping,
+      note: keyNoteSummary(order.internalNote) ?? undefined,
     }),
     // eventId = order.id, identique a celui deja passe cote navigateur
     // (app/commande/retour/page.tsx, <MetaEvent name="Purchase" eventId={order.id} .../>)

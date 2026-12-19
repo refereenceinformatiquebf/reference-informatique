@@ -19,8 +19,15 @@ import {
   BF_CITIES,
   OTHER_CITY,
   confirmationMessage,
+  decidePayment,
   deliveryBounds,
+  isOuagadougou,
+  keyNoteSummary,
   keyOrderSchema,
+  mergeFaq,
+  modeFromNote,
+  modeLabel,
+  orderNote,
   parseBurkinaPhone,
   wishFromNote,
   wishLabel,
@@ -80,6 +87,8 @@ describe("le formulaire", () => {
       wish: { kind: "asap" },
       quantity: 1,
       email: null,
+      mode: "livraison",
+      payment: "delivery",
     });
   });
 
@@ -105,7 +114,11 @@ describe("le formulaire", () => {
 
   it("« Autre ville » exige le nom de la ville, et c'est lui qui est enregistré", () => {
     assert.equal(parse({ city: OTHER_CITY }).success, false);
-    const result = parse({ city: OTHER_CITY, otherCity: "Pouytenga" });
+    const result = parse({
+      city: OTHER_CITY,
+      otherCity: "Pouytenga",
+      email: "awa@exemple.com",
+    });
     assert.ok(result.success);
     assert.equal(result.data.city, "Pouytenga");
     assert.ok(BF_CITIES.includes("Ouagadougou"));
@@ -184,6 +197,174 @@ describe("jour voulu et message de confirmation", () => {
     ]) {
       assert.ok(message.includes(part), part);
     }
+  });
+});
+
+describe("livraison à Ouagadougou, expédition ailleurs ; paiement", () => {
+  it("Ouagadougou est reconnue quelle que soit l'écriture", () => {
+    for (const city of [
+      "Ouagadougou",
+      "ouagadougou",
+      "OUAGADOUGOU",
+      " Ouaga ",
+      "Ouagadougou ",
+    ]) {
+      assert.equal(isOuagadougou(city), true, city);
+    }
+    for (const city of [
+      "Bobo-Dioulasso",
+      "Koudougou",
+      "",
+      "Ouahigouya",
+      "Ouagadougou-Nord 2",
+    ]) {
+      assert.equal(isOuagadougou(city), false, city);
+    }
+  });
+
+  it("Ouagadougou : livraison, paiement à la livraison par défaut, en ligne si le client le choisit", () => {
+    const delivery = parse();
+    assert.ok(delivery.success);
+    assert.equal(delivery.data.mode, "livraison");
+    assert.equal(delivery.data.payment, "delivery");
+    const online = parse({ pay: "online", email: "awa@exemple.com" });
+    assert.ok(online.success);
+    assert.equal(online.data.payment, "online");
+    assert.equal(online.data.mode, "livraison");
+  });
+
+  it("autre ville : expédition, paiement TOUJOURS en ligne, même si la requête demande la livraison", () => {
+    for (const pay of ["delivery", "online", undefined]) {
+      const result = parse({
+        city: "Bobo-Dioulasso",
+        email: "awa@exemple.com",
+        ...(pay ? { pay } : {}),
+      });
+      assert.ok(result.success, String(pay));
+      assert.equal(result.data.mode, "expedition");
+      assert.equal(result.data.payment, "online", String(pay));
+    }
+    assert.equal(decidePayment("Bobo-Dioulasso", "delivery"), "online");
+    assert.equal(decidePayment("Ouagadougou", undefined), "delivery");
+    assert.equal(decidePayment("Ouagadougou", "online"), "online");
+  });
+
+  it("« ouaga » tapé dans « autre ville » est bien Ouagadougou (livraison, paiement à la livraison possible)", () => {
+    const result = parse({ city: OTHER_CITY, otherCity: "ouaga" });
+    assert.ok(result.success);
+    assert.equal(result.data.city, "Ouagadougou");
+    assert.equal(result.data.mode, "livraison");
+    assert.equal(result.data.payment, "delivery");
+  });
+
+  it("l'e-mail devient obligatoire dès que le paiement est en ligne (page de paiement et reçu)", () => {
+    const expedition = parse({ city: "Bobo-Dioulasso" });
+    assert.equal(expedition.success, false);
+    assert.ok(
+      !expedition.success &&
+        expedition.error.issues.some((i) => i.path[0] === "email"),
+    );
+    assert.equal(parse({ pay: "online" }).success, false);
+    assert.equal(parse({ pay: "delivery" }).success, true);
+    assert.equal(
+      parse({ city: "Bobo-Dioulasso", email: "awa@exemple.com" }).success,
+      true,
+    );
+  });
+
+  it("la note de la commande dit le jour voulu et le mode, et se relit", () => {
+    const base = { city: "Bobo-Dioulasso", wish: { kind: "asap" } as const };
+    const note = orderNote({ ...base, mode: "expedition", payment: "online" });
+    assert.equal(
+      note,
+      "Livraison souhaitée : le plus tôt possible.\nMode : Expédition vers Bobo-Dioulasso, paiement en ligne.",
+    );
+    assert.equal(
+      modeFromNote(note),
+      "Expédition vers Bobo-Dioulasso, paiement en ligne",
+    );
+    assert.equal(
+      modeLabel({
+        city: "Ouagadougou",
+        mode: "livraison",
+        payment: "delivery",
+      }),
+      "Livraison à Ouagadougou, paiement à la livraison",
+    );
+    assert.equal(keyNoteSummary(`${note}\nRappeler jeudi`), note);
+    assert.equal(keyNoteSummary("Rappeler jeudi"), null);
+  });
+
+  it("l'action : la page de paiement n'est ouverte que pour le paiement en ligne, l'ancienne session est fermée sinon", () => {
+    const body = read("lib/actions/key-order.ts");
+    const online = body.slice(body.indexOf("} else {\n      const order"));
+    assert.match(online, /openOnlinePayment\(\{/);
+    const delivery = body.slice(
+      body.indexOf('if (input.payment === "delivery")'),
+      body.indexOf("} else {\n      const order"),
+    );
+    assert.doesNotMatch(delivery, /openOnlinePayment/);
+    assert.match(delivery, /cancelSaspaySession\(saved\.staleSessionId\)/);
+    assert.match(
+      body,
+      /if \(error instanceof CheckoutError\) return \{ error: error\.message \}/,
+    );
+    assert.match(
+      body,
+      /channel: input\.payment === "online" \? "BOUTIQUE" : "WHATSAPP"/,
+    );
+  });
+
+  it("l'e-mail à l'équipe au paiement rappelle le jour voulu et le mode", () => {
+    assert.match(
+      read("lib/orders.ts"),
+      /note: keyNoteSummary\(order\.internalNote\) \?\? undefined/,
+    );
+  });
+
+  it("le retour de paiement ne promet pas « 24 à 48 h » pour une clé expédiée hors Ouagadougou", () => {
+    const page = read("app/commande/retour/page.tsx");
+    assert.match(page, /!isOuagadougou\(order\.shippingCity\)/);
+    assert.match(page, /est expédiée gratuitement/);
+  });
+});
+
+describe("relance d'une clé à payer à la livraison", () => {
+  const order = {
+    status: "EN_ATTENTE",
+    channel: "WHATSAPP",
+    quantity: 1,
+    profile: { name: "Awa Ouédraogo", email: null },
+    product: {
+      name: "Clé de Formations Complètes",
+      slug: "cle-formations-completes",
+    },
+  };
+
+  it("on confirme la livraison, on ne réclame pas un « paiement oublié »", () => {
+    const message = reminderMessageForOrder(order, {
+      delivery: "cle-physique",
+    });
+    assert.match(
+      message,
+      /Il nous reste à confirmer ensemble la livraison et le paiement/,
+    );
+    assert.doesNotMatch(message, /pas encore finalisé le paiement/);
+    assert.doesNotMatch(message, /\/commande\//);
+  });
+
+  it("les autres commandes gardent leur message habituel", () => {
+    const pack = reminderMessageForOrder(
+      { ...order, product: { name: "Pack", slug: "pack" } },
+      { delivery: "licence-edn" },
+    );
+    assert.match(pack, /Vous n'avez pas encore finalisé le paiement/);
+    const online = reminderMessageForOrder(
+      { ...order, channel: "BOUTIQUE" },
+      { delivery: "cle-physique" },
+    );
+    assert.match(online, /Finaliser le paiement : /);
+    assert.match(online, /Vous n'avez pas encore finalisé le paiement/);
   });
 });
 
@@ -289,10 +470,8 @@ describe("l'action serveur (lecture du code)", () => {
   });
 
   it("le pays est revérifié côté serveur, avec un refus pour tout autre pays que le Burkina Faso", () => {
-    assert.match(
-      body,
-      /isProductAvailable\(product, await getVisitorCountry\(\)\)/,
-    );
+    assert.match(body, /const country = await getVisitorCountry\(\)/);
+    assert.match(body, /isProductAvailable\(product, country\)/);
     assert.match(body, /return \{ error: NOT_AVAILABLE \}/);
   });
 
@@ -313,7 +492,7 @@ describe("l'action serveur (lecture du code)", () => {
   it("prévient l'équipe avec le jour voulu, sans bloquer le client", () => {
     assert.match(body, /runAfterResponse\(/);
     assert.match(body, /event: "created"/);
-    assert.match(body, /note: wishNote\(input\.wish\)/);
+    assert.match(body, /note: orderNote\(input\)/);
   });
 });
 
@@ -394,6 +573,74 @@ describe("les textes", () => {
       assert.ok(COPY.MODULE_OUTCOMES[name], `phrase manquante : ${name}`);
       assert.ok(COPY.MODULE_TILES[name], `pastille manquante : ${name}`);
     }
+  });
+
+  it("les chiffres du propriétaire : plus de 1 700 clients, 100 livres, aucune mention du téléphone", () => {
+    assert.equal(COPY.CLIENTS_CLAIM, "1 700+");
+    assert.ok(
+      COPY.STATS.some(
+        (stat) => stat.value === "100" && /livres/.test(stat.label),
+      ),
+    );
+    assert.ok(COPY.BOX.items.includes("100 livres PDF pour entreprendre"));
+    assert.doesNotMatch(all, /OTG/);
+    assert.doesNotMatch(
+      JSON.stringify([COPY.KNOW, COPY.PAGE_FAQ, COPY.MODULE_OUTCOMES]),
+      /OTG|t[ée]l[ée]phone/i,
+    );
+    assert.doesNotMatch(all, /Plus de 100|100\+/);
+  });
+
+  it("le paiement : la page et la FAQ disent la règle (Ouagadougou : livraison ; ailleurs : expédition après paiement en ligne)", () => {
+    const faq = COPY.PAGE_FAQ.map((item) => item.answer).join(" ");
+    assert.match(faq, /À Ouagadougou[^.]*livrons/);
+    assert.match(faq, /autres villes[^.]*expédions/);
+    assert.match(faq, /payer à la livraison/);
+    assert.match(faq, /en ligne avant l'expédition/);
+    // Aucun délai promis pour l'expédition : il est donné sur WhatsApp.
+    assert.match(faq, /nous vous indiquons le délai sur WhatsApp/);
+    const page = read("app/cle-formations-completes/page.tsx");
+    assert.doesNotMatch(page, /Payer en ligne<\/Link>/);
+  });
+
+  it("FAQ : les questions de la page remplacent celles de la fiche, sans doublon (espaces insécables compris)", () => {
+    const nbsp = "\u00a0";
+    const catalog = [
+      {
+        question: `Comment se passe la livraison${nbsp}?`,
+        answer: "ancienne réponse",
+      },
+      { question: "Comment puis-je payer ?", answer: "ancienne réponse" },
+      {
+        question: "Combien de temps ai-je accès au contenu ?",
+        answer: "à vie",
+      },
+    ];
+    const page = [
+      { question: "Comment se passe la livraison ?", answer: "nouvelle" },
+      { question: "Comment puis-je payer ?", answer: "nouvelle" },
+      { question: "Puis-je choisir le jour ?", answer: "oui" },
+      { question: "Hors du Burkina ?", answer: "non" },
+    ];
+    const merged = mergeFaq(catalog, page);
+    assert.deepEqual(
+      merged.map((item) => item.question.replace(nbsp, " ")),
+      [
+        "Comment se passe la livraison ?",
+        "Comment puis-je payer ?",
+        "Puis-je choisir le jour ?",
+        "Combien de temps ai-je accès au contenu ?",
+        "Hors du Burkina ?",
+      ],
+    );
+    assert.ok(merged.every((item) => item.answer !== "ancienne réponse"));
+    // La vraie FAQ de la fiche et celle de la page n'ont aucun intitulé en double.
+    const real = KEYS.find((key) => key.slug === "cle-formations-completes");
+    assert.ok(real);
+    const titles = mergeFaq(real.faq, COPY.PAGE_FAQ).map(
+      (item) => item.question,
+    );
+    assert.equal(new Set(titles).size, titles.length);
   });
 
   it("dit la même chose partout sur la suite : un message WhatsApp, pas un appel", () => {

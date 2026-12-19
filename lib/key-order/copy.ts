@@ -9,8 +9,8 @@
 import type { IconKey } from "@/lib/catalog/types";
 import type { Faq } from "@/lib/catalog/types";
 
-/** Chiffre donné par le propriétaire sur son affiche (« +1000 clients satisfaits »). */
-export const CLIENTS_CLAIM = "+1 000";
+/** « Plus de 1 700 clients satisfaits » : chiffre donné par le propriétaire (19 décembre 2026). */
+export const CLIENTS_CLAIM = "1 700+";
 
 /** Second numéro WhatsApp de l'affiche du propriétaire. */
 export const SECOND_WHATSAPP = {
@@ -24,14 +24,37 @@ export const HERO = {
     "Excel, Word, PowerPoint, IA, anglais : 11 formations sur une seule clé USB.",
   lead: "Vous la branchez, vous lancez une vidéo, vous apprenez : sans internet, à votre rythme, du niveau débutant au niveau avancé. Livraison gratuite partout au Burkina Faso.",
   cta: "Je commande ma clé",
-  reassurance:
-    "Aucun paiement maintenant : nous vous contactons sur WhatsApp pour confirmer.",
+  /** Sous le bouton : ce qui se passe selon la ville (la livraison est gratuite partout). */
+  bullets: [
+    "Livraison gratuite partout au Burkina Faso",
+    "À Ouagadougou : payez à la livraison, ou en ligne si vous préférez",
+    "Autres villes : expédition gratuite après paiement en ligne",
+  ],
+};
+
+/** Textes du choix de paiement dans le formulaire. */
+export const PAYMENT = {
+  livraisonTitle: "Livraison à Ouagadougou",
+  delivery: "Payer à la livraison",
+  deliveryHint:
+    "Vous ne payez rien maintenant : vous réglez à la réception de votre clé.",
+  online: "Payer maintenant en ligne",
+  onlineHint:
+    "Vous serez redirigé vers une page de paiement sécurisée : Mobile Money ou carte bancaire.",
+  expedition: (city: string) =>
+    `Expédition vers ${city}. Nous expédions votre clé gratuitement dès que votre paiement en ligne est confirmé.`,
+  chooseCity:
+    "Choisissez votre ville : à Ouagadougou nous livrons, ailleurs nous expédions.",
+  emailOnline: "E-mail (pour le reçu de paiement)",
+  emailOptional: "E-mail (facultatif)",
+  totalNow: "À payer maintenant",
+  totalDelivery: "À payer à la livraison",
 };
 
 export const STATS: { value: string; label: string }[] = [
   { value: CLIENTS_CLAIM, label: "clients satisfaits" },
   { value: "11", label: "formations" },
-  { value: "100+", label: "livres PDF" },
+  { value: "100", label: "livres PDF" },
   { value: "64 Go", label: "de contenus" },
 ];
 
@@ -97,7 +120,7 @@ export const MODULE_OUTCOMES: Record<string, string> = {
   "Infographie et design avec Canva":
     "Créer des affiches, des visuels et des documents soignés sans être graphiste.",
   "Montage vidéo avec CapCut":
-    "Monter des vidéos professionnelles, depuis votre ordinateur ou votre téléphone.",
+    "Monter des vidéos professionnelles, du premier plan à la vidéo finale.",
 };
 
 /** Pastille de chaque module : lettre(s) et couleur (reconnaissables d'un coup d'œil). */
@@ -150,8 +173,8 @@ export const WHY = {
     },
     {
       icon: "livraison" as IconKey,
-      title: "Livrée chez vous, gratuitement",
-      text: "À domicile ou au bureau, partout au Burkina Faso. Vous n'avez rien à débourser pour la livraison.",
+      title: "Livrée ou expédiée, gratuitement",
+      text: "À Ouagadougou, nous vous livrons à domicile ou au bureau. Dans les autres villes, nous expédions la clé. Dans les deux cas, vous ne payez rien pour la livraison.",
     },
     {
       icon: "support" as IconKey,
@@ -167,10 +190,10 @@ export const BOX = {
   items: [
     "Une clé USB HP de 64 Go (USB 3.0), prête à brancher",
     "11 formations en vidéo HD, avec leurs manuels PDF",
-    "Plus de 100 livres PDF pour entreprendre",
+    "100 livres PDF pour entreprendre",
     "Une attestation de formation après chaque module terminé",
     "L'assistance WhatsApp après votre achat",
-    "La livraison, gratuite",
+    "La livraison à Ouagadougou ou l'expédition vers les autres villes, gratuite",
   ],
 };
 
@@ -180,19 +203,19 @@ export const STEPS = {
   items: [
     {
       title: "Vous remplissez le formulaire",
-      text: "Une minute suffit : votre nom, votre numéro WhatsApp, votre adresse de livraison et le jour qui vous arrange. Vous ne payez rien à ce moment-là.",
+      text: "Une minute suffit : votre nom, votre numéro WhatsApp, votre ville, votre adresse et le jour qui vous arrange.",
     },
     {
-      title: "Nous vous écrivons sur WhatsApp",
-      text: "Nous confirmons avec vous l'adresse, le jour de livraison et la façon de payer.",
+      title: "Vous choisissez comment payer",
+      text: "À Ouagadougou, vous payez à la livraison, ou en ligne si vous préférez. Dans les autres villes, vous payez en ligne tout de suite, par Mobile Money ou carte bancaire.",
     },
     {
-      title: "Vous payez par Mobile Money",
-      text: "Par Orange Money, Wave ou Moov Money, puis vous nous envoyez votre reçu.",
+      title: "Nous vous contactons sur WhatsApp",
+      text: "Nous confirmons avec vous l'adresse et le jour de livraison ou d'expédition.",
     },
     {
-      title: "On vous livre, vous apprenez",
-      text: "La livraison est gratuite, à domicile ou au bureau, sous 24 à 48 h après la confirmation de votre paiement. Vous branchez la clé et vous commencez.",
+      title: "Vous recevez votre clé, vous apprenez",
+      text: "Livraison gratuite à domicile ou au bureau à Ouagadougou, expédition gratuite vers les autres villes. Vous branchez la clé et vous commencez.",
     },
   ],
 };
@@ -201,16 +224,16 @@ export const KNOW = {
   title: "À savoir avant de commander",
   items: [
     "La clé délivre une attestation de formation, pas un diplôme d'État.",
-    "Elle se branche sur un ordinateur Windows ou Mac. Sur un téléphone, il faut un adaptateur OTG.",
-    "La livraison est gratuite, et uniquement au Burkina Faso.",
-    "Envoyer le formulaire ne vous engage à rien : vous payez après notre message de confirmation.",
+    "Elle se branche sur un ordinateur Windows ou Mac.",
+    "La livraison est gratuite, et uniquement au Burkina Faso : livraison à Ouagadougou, expédition vers les autres villes.",
+    "À Ouagadougou, vous pouvez payer à la livraison. Dans les autres villes, la clé est expédiée une fois le paiement en ligne effectué.",
   ],
 };
 
 export const FORM = {
   eyebrow: "Commander",
   title: "Commandez votre clé en une minute",
-  lead: "Remplissez ce formulaire. Nous vous écrivons ensuite sur WhatsApp pour confirmer votre livraison et le paiement par Orange Money, Wave ou Moov Money. Vous ne payez rien maintenant.",
+  lead: "Choisissez votre ville. À Ouagadougou, nous vous livrons et vous pouvez payer à la livraison. Dans les autres villes, nous expédions la clé après votre paiement en ligne. Nous vous contactons ensuite sur WhatsApp pour tout confirmer.",
   submit: "Je commande ma clé",
   legal:
     "En commandant, vous acceptez nos conditions générales de vente. Vos informations ne servent qu'à vous livrer.",
@@ -218,7 +241,7 @@ export const FORM = {
 
 export const FINAL = {
   title: "Votre clé vous attend.",
-  text: "Se former commence par un premier pas. Le vôtre prend une minute, et vous ne payez rien maintenant : nous vous contactons d'abord sur WhatsApp pour tout confirmer.",
+  text: "Se former commence par un premier pas. Le vôtre prend une minute, et nous vous contactons ensuite sur WhatsApp pour tout confirmer.",
   cta: "Je commande ma clé",
 };
 
@@ -227,8 +250,21 @@ export const ABROAD = {
   text: "La clé est livrée uniquement au Burkina Faso, et le formulaire de commande n'est proposé qu'aux visiteurs qui s'y trouvent. Si vous avez une question, vous pouvez nous écrire sur WhatsApp.",
 };
 
-/** Deux questions propres à cette page, ajoutées à celles de la fiche du produit. */
-export const EXTRA_FAQ: Faq[] = [
+/**
+ * Questions propres à cette page. Les deux premières REMPLACENT celles de la fiche du produit (même
+ * intitulé), qui ne distinguent pas la livraison à Ouagadougou de l'expédition vers les autres villes.
+ */
+export const PAGE_FAQ: Faq[] = [
+  {
+    question: "Comment se passe la livraison ?",
+    answer:
+      "À Ouagadougou, nous vous livrons gratuitement, à domicile ou au bureau, sous 24 à 48 h après la confirmation de votre commande. Dans les autres villes du Burkina Faso, nous expédions la clé gratuitement une fois votre paiement en ligne effectué, et nous vous indiquons le délai sur WhatsApp.",
+  },
+  {
+    question: "Comment puis-je payer ?",
+    answer:
+      "À Ouagadougou, vous choisissez : payer à la livraison, ou payer tout de suite en ligne. Dans les autres villes, le paiement se fait en ligne avant l'expédition, sur une page sécurisée, par Mobile Money ou carte bancaire. Nous ne voyons jamais vos codes.",
+  },
   {
     question: "Puis-je choisir le jour de ma livraison ?",
     answer:
@@ -239,20 +275,16 @@ export const EXTRA_FAQ: Faq[] = [
     answer:
       "Pas pour le moment : la clé est livrée uniquement au Burkina Faso.",
   },
-  {
-    question: "Puis-je utiliser la clé sur mon téléphone ?",
-    answer:
-      "La clé se branche sur un ordinateur Windows ou Mac. Sur un téléphone, il vous faut un adaptateur OTG (en vente partout).",
-  },
 ];
 
+/** Page de remerciement : seulement les commandes à payer à la livraison (le paiement en ligne revient sur /commande/retour). */
 export const THANKS = {
   title: (firstName: string) =>
     `Merci ${firstName}, votre commande est enregistrée`,
-  lead: "Nous vous écrivons sur WhatsApp pour confirmer votre livraison et le paiement. Gardez votre téléphone à portée de main.",
+  lead: "Vous payez à la réception de votre clé. Nous vous écrivons sur WhatsApp pour confirmer votre livraison : gardez votre téléphone à portée de main.",
   next: [
     "Nous vous écrivons sur WhatsApp pour confirmer l'adresse et le jour de livraison.",
-    "Vous payez par Orange Money, Wave ou Moov Money, puis vous nous envoyez votre reçu.",
-    "Nous vous livrons gratuitement, sous 24 à 48 h après la confirmation de votre paiement.",
+    "Nous vous livrons gratuitement à Ouagadougou, à domicile ou au bureau.",
+    "Vous payez à la réception de votre clé.",
   ],
 };

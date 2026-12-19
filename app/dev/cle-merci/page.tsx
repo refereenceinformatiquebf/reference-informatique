@@ -26,8 +26,8 @@ export default function KeyThanksFixture() {
         reference="3F9A1C7B"
         quantity={2}
         total={24000}
-        city="Bobo-Dioulasso"
-        address="Secteur 22, près du marché, derrière la pharmacie"
+        city="Ouagadougou"
+        address="Cissin, près de la station, derrière la pharmacie"
         wish="le dimanche 27 décembre 2026"
         whatsappHref="https://wa.me/22675789737?text=Bonjour"
         backHref="/cle-formations-completes"

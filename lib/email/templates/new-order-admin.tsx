@@ -76,7 +76,12 @@ export function NewOrderAdminEmail({
       ) : null}
       {note ? (
         <Text style={emailTextStyle}>
-          <strong style={emailStrongStyle}>{note}</strong>
+          {note.split("\n").map((line, index) => (
+            <span key={line}>
+              {index > 0 ? <br /> : null}
+              <strong style={emailStrongStyle}>{line}</strong>
+            </span>
+          ))}
         </Text>
       ) : null}
       <Button href={adminUrl} style={emailButtonStyle}>

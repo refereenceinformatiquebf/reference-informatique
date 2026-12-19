@@ -91,11 +91,13 @@ try {
         where: { id: first.orderId },
         include: { events: true },
       });
-      ok("commande créée, en attente, via WhatsApp (paiement par Mobile Money après confirmation)", () => {
+      ok("Ouagadougou, paiement à la livraison : commande en attente via WhatsApp, sans session de paiement", () => {
         assert.equal(first.isNew, true);
+        assert.equal(first.staleSessionId, null);
         assert.equal(order?.status, "EN_ATTENTE");
         assert.equal(order?.channel, "WHATSAPP");
         assert.equal(order?.paymentProvider, "WHATSAPP_MANUAL");
+        assert.match(order?.internalNote ?? "", /paiement à la livraison/);
       });
       ok("le montant est celui du catalogue × quantité (12 000 F)", () => {
         assert.equal(order?.amount, product.price);
@@ -122,7 +124,7 @@ try {
         profileId: client.id,
         productId: row.id,
         unitPrice: product.price,
-        input: parse({ quantity: "3", city: "Bobo-Dioulasso" }),
+        input: parse({ quantity: "3", address: "Zone du Bois" }),
         signals,
         db: tx,
       });
@@ -135,7 +137,7 @@ try {
         assert.equal(again.length, 1);
         assert.equal(again[0].quantity, 3);
         assert.equal(again[0].amount, product.price * 3);
-        assert.equal(again[0].shippingCity, "Bobo-Dioulasso");
+        assert.equal(again[0].shippingAddress, "Zone du Bois");
       });
 
       // 3. L'assistant la voit au bout d'une heure, avec un message de relance sans lien de paiement
@@ -151,8 +153,77 @@ try {
         assert.doesNotMatch(message, /sans-email/);
         assert.doesNotMatch(message, /\/commande\//);
       });
+      ok("paiement à la livraison : la relance propose de confirmer la livraison et le paiement ensemble", () => {
+        const message = decodeURIComponent(mine?.whatsappUrl ?? "");
+        assert.match(message, /confirm/i);
+      });
 
-      // 4. Une fois payée (« Valider »), elle quitte la liste de l'assistant
+      // 4. Hors Ouagadougou : expédition, paiement EN LIGNE obligatoire, commande « boutique » SasPay
+      const clientWithEmail = { email: "essai.cle@example.com" };
+      ok("hors Ouagadougou, sans e-mail : refusé (la page de paiement en a besoin)", () => {
+        assert.throws(() => parse({ city: "Bobo-Dioulasso" }));
+        assert.throws(() => parse({ city: "Bobo-Dioulasso", email: "" }));
+      });
+      ok("Ouagadougou, « payer en ligne » sans e-mail : refusé aussi", () => {
+        assert.throws(() => parse({ pay: "online" }));
+      });
+      const online = parse({ city: "Bobo-Dioulasso", ...clientWithEmail });
+      ok("règles : expédition + paiement en ligne imposé, même si le formulaire dit « à la livraison »", () => {
+        assert.equal(online.mode, "expedition");
+        assert.equal(online.payment, "online");
+        assert.equal(
+          parse({ city: "Bobo-Dioulasso", pay: "delivery", ...clientWithEmail }).payment,
+          "online",
+        );
+        assert.equal(parse().mode, "livraison");
+        assert.equal(parse().payment, "delivery");
+        assert.equal(parse({ pay: "online", ...clientWithEmail }).payment, "online");
+      });
+
+      const third = await saveKeyOrder({
+        profileId: client.id,
+        productId: row.id,
+        unitPrice: product.price,
+        input: online,
+        signals,
+        db: tx,
+      });
+      const onlineOrder = await tx.order.findUniqueOrThrow({ where: { id: third.orderId } });
+      ok("expédition : la même commande passe en « boutique » SasPay, sans doublon", () => {
+        assert.equal(third.isNew, false);
+        assert.equal(third.orderId, first.orderId);
+        assert.equal(third.staleSessionId, null);
+        assert.equal(onlineOrder.channel, "BOUTIQUE");
+        assert.equal(onlineOrder.paymentProvider, "SASPAY");
+        assert.equal(onlineOrder.shippingCity, "Bobo-Dioulasso");
+        assert.equal(onlineOrder.amount, product.price);
+        assert.match(onlineOrder.internalNote ?? "", /Expédition vers Bobo-Dioulasso/);
+        assert.equal(wishFromNote(onlineOrder.internalNote), "le plus tôt possible");
+      });
+
+      // 5. Le client revient à Ouagadougou en paiement à la livraison : l'ancienne page de paiement est à fermer
+      await tx.order.update({
+        where: { id: first.orderId },
+        data: { providerSessionId: "cs_essai_e2e" },
+      });
+      const fourth = await saveKeyOrder({
+        profileId: client.id,
+        productId: row.id,
+        unitPrice: product.price,
+        input: parse(),
+        signals,
+        db: tx,
+      });
+      const backToDelivery = await tx.order.findUniqueOrThrow({ where: { id: fourth.orderId } });
+      ok("retour au paiement à la livraison : commande « WhatsApp » et session de paiement à fermer", () => {
+        assert.equal(fourth.orderId, first.orderId);
+        assert.equal(fourth.staleSessionId, "cs_essai_e2e");
+        assert.equal(backToDelivery.channel, "WHATSAPP");
+        assert.equal(backToDelivery.paymentProvider, "WHATSAPP_MANUAL");
+        assert.equal(backToDelivery.shippingCity, "Ouagadougou");
+      });
+
+      // 6. Une fois payée (« Valider » ou paiement en ligne), elle quitte la liste de l'assistant
       await tx.order.update({
         where: { id: first.orderId },
         data: { status: "PAYE", paidAt: new Date() },

@@ -22,7 +22,7 @@ import { whatsappLinkTo } from "@/lib/site";
 import { getClientEmail } from "@/lib/orders";
 import { displayPhone } from "@/lib/phone";
 import { reminderMessageForOrder } from "@/lib/checkout/reminder-message";
-import { wishFromNote } from "@/lib/key-order/rules";
+import { modeFromNote, wishFromNote } from "@/lib/key-order/rules";
 import { buildManualEmailPrefill } from "@/lib/admin/manual-email";
 import { isManualEmailConfigured } from "@/lib/email/manual-fallback";
 import {
@@ -76,6 +76,7 @@ export default async function AdminOrderDetailPage({
   const shippingPhone = order.shippingPhone ?? order.profile.phone;
   // Jour de livraison voulu par le client (formulaire de la page de la clé), écrit dans la note.
   const wantedDay = wishFromNote(order.internalNote);
+  const wantedMode = modeFromNote(order.internalNote);
   const now = new Date();
   const pendingSince = now.getTime() - order.createdAt.getTime();
   const pendingLong = pendingSince > 24 * 60 * 60 * 1000;
@@ -299,6 +300,9 @@ export default async function AdminOrderDetailPage({
                       </span>
                     ),
                   },
+                  ...(wantedMode
+                    ? [{ label: "Livraison et paiement", value: wantedMode }]
+                    : []),
                   ...(wantedDay
                     ? [{ label: "Livraison souhaitée", value: wantedDay }]
                     : []),

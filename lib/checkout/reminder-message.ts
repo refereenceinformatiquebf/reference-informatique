@@ -32,6 +32,8 @@ export type ReminderMessageInput = {
   delivery?: DeliveryMode;
   /** Un paiement tenté puis échoué ne se formule pas comme un paiement jamais commencé. */
   status?: "EN_ATTENTE" | "ECHOUE";
+  /** Clé réglée avec l'équipe (paiement à la livraison) : on confirme la livraison, on ne réclame pas un paiement. */
+  confirmWithTeam?: boolean;
 };
 
 /** Espaces insécables du catalogue -> espaces ordinaires, plus sûrs dans un message. */
@@ -91,7 +93,12 @@ export function buildPaymentReminderMessage(
     lines.push(`Voir la fiche du produit : ${input.productUrl}`, "");
   }
 
-  if (input.status === "ECHOUE") {
+  if (input.confirmWithTeam) {
+    // Clé à payer à la livraison (ou avec l'équipe) : il ne manque pas un paiement oublié, mais une confirmation.
+    lines.push(
+      "Votre commande est bien enregistrée. Il nous reste à confirmer ensemble la livraison et le paiement.",
+    );
+  } else if (input.status === "ECHOUE") {
     lines.push(
       "Votre paiement n'a pas abouti. Votre commande est toujours prête : vous pouvez réessayer en un instant, au même prix.",
     );
@@ -104,6 +111,10 @@ export function buildPaymentReminderMessage(
 
   if (input.payUrl) {
     lines.push(`Finaliser le paiement : ${input.payUrl}`);
+  } else if (input.confirmWithTeam) {
+    lines.push(
+      "Répondez simplement à ce message : nous confirmons ensemble l'adresse, le jour et le paiement.",
+    );
   } else {
     lines.push(
       "Pour finaliser le paiement, répondez simplement à ce message : nous vous indiquons comment faire.",
@@ -151,5 +162,7 @@ export function reminderMessageForOrder(
       payable && order.product ? paymentPageUrl(order.product.slug) : null,
     delivery: context.delivery,
     status: order.status === "ECHOUE" ? "ECHOUE" : "EN_ATTENTE",
+    confirmWithTeam:
+      context.delivery === "cle-physique" && order.channel === "WHATSAPP",
   });
 }

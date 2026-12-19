@@ -23,6 +23,7 @@ import { IconWhatsapp } from "@/components/icons";
 import { Icon } from "@/components/icons/icon-by-key";
 import { whatsappLinkForDelivery } from "@/lib/support";
 import { fr } from "@/lib/typography";
+import { isOuagadougou } from "@/lib/key-order/city";
 
 export const metadata: Metadata = {
   title: "Votre commande",
@@ -127,7 +128,16 @@ export default async function CommandeRetourPage({
 
   let body: string;
   if (isPaid) {
-    const base = `${productName} : ${PAID_MESSAGE[delivery ?? "numerique"]}`;
+    // Une clé expédiée vers une autre ville que Ouagadougou n'est pas « livrée sous 24 à 48 h ».
+    const shipped =
+      delivery === "cle-physique" &&
+      !!order.shippingCity &&
+      !isOuagadougou(order.shippingCity);
+    const base = `${productName} : ${
+      shipped
+        ? "Votre clé USB est expédiée gratuitement : nous vous contactons pour convenir de l'expédition."
+        : PAID_MESSAGE[delivery ?? "numerique"]
+    }`;
     body = isOwner
       ? base
       : delivery === "cle-physique"

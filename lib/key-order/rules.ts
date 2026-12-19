@@ -5,11 +5,11 @@
 import { z } from "zod";
 import { addDays, dateOf, isDay, type Day } from "@/lib/availability/rules";
 import { MAX_KEY_QUANTITY } from "@/lib/validations/order";
-import { BF_CITIES, OTHER_CITY } from "./city";
+import { BF_CITIES, OTHER_CITY, isOuagadougou } from "./city";
 
 export { KEY_PATH, KEY_SLUG } from "./path";
 
-export { BF_CITIES, OTHER_CITY };
+export { BF_CITIES, OTHER_CITY, isOuagadougou };
 
 /** On livre au plus tôt demain, au plus tard dans un mois. */
 export const MAX_DAYS_AHEAD = 30;
@@ -35,6 +35,11 @@ export const burkinaPhone = (digits: string) => `+226 ${digits}`;
 
 export type DeliveryWish = { kind: "asap" } | { kind: "date"; day: Day };
 
+/** Comment le client paie : à la livraison (Ouagadougou seulement) ou en ligne tout de suite. */
+export type PaymentMode = "delivery" | "online";
+/** Livraison à Ouagadougou, expédition vers toutes les autres villes. */
+export type TransportMode = "livraison" | "expedition";
+
 export type KeyOrderInput = {
   firstName: string;
   lastName: string;
@@ -45,6 +50,8 @@ export type KeyOrderInput = {
   wish: DeliveryWish;
   quantity: number;
   email: string | null;
+  mode: TransportMode;
+  payment: PaymentMode;
 };
 
 export type KeyOrderField =
@@ -89,6 +96,8 @@ export function keyOrderSchema(today: Day) {
         .max(300, { error: "300 caractères au maximum." }),
       when: z.enum(["asap", "date"]),
       date: z.string().trim().optional(),
+      // Ce que le client a choisi. Le serveur le REDÉCIDE : hors Ouagadougou, le paiement est toujours en ligne.
+      pay: z.enum(["delivery", "online"]).optional(),
       quantity: z.coerce
         .number()
         .int()
@@ -116,6 +125,17 @@ export function keyOrderSchema(today: Day) {
           message: "Indiquez le nom de votre ville.",
         });
       }
+      // Le paiement en ligne a besoin d'une adresse e-mail (page de paiement et reçu).
+      const city =
+        value.city === OTHER_CITY ? (value.otherCity ?? "") : value.city;
+      if (decidePayment(city, value.pay) === "online" && value.email === null) {
+        context.addIssue({
+          code: "custom",
+          path: ["email"],
+          message:
+            "Indiquez votre adresse e-mail : elle sert à la page de paiement et à votre reçu.",
+        });
+      }
       if (value.when === "date") {
         const day = value.date ?? "";
         if (!isDay(day) || day < min || day > max) {
@@ -127,19 +147,42 @@ export function keyOrderSchema(today: Day) {
         }
       }
     })
-    .transform((value): KeyOrderInput => ({
-      firstName: value.firstName,
-      lastName: value.lastName,
-      phone: value.phone,
-      city: value.city === OTHER_CITY ? (value.otherCity ?? "") : value.city,
-      address: value.address,
-      wish:
-        value.when === "date"
-          ? { kind: "date", day: value.date as Day }
-          : { kind: "asap" },
-      quantity: value.quantity,
-      email: value.email,
-    }));
+    .transform((value): KeyOrderInput => {
+      const typed =
+        value.city === OTHER_CITY ? (value.otherCity ?? "") : value.city;
+      // « ouaga » tapé dans « autre ville » est bien Ouagadougou.
+      const city = isOuagadougou(typed) ? "Ouagadougou" : typed;
+      return {
+        firstName: value.firstName,
+        lastName: value.lastName,
+        phone: value.phone,
+        city,
+        address: value.address,
+        wish:
+          value.when === "date"
+            ? { kind: "date", day: value.date as Day }
+            : { kind: "asap" },
+        quantity: value.quantity,
+        email: value.email,
+        mode: transportMode(city),
+        payment: decidePayment(city, value.pay),
+      };
+    });
+}
+
+/** Ouagadougou : livraison. Toute autre ville : expédition. */
+export const transportMode = (city: string): TransportMode =>
+  isOuagadougou(city) ? "livraison" : "expedition";
+
+/**
+ * Le paiement à la livraison n'existe qu'à Ouagadougou (et c'est le choix par défaut) ; dans toute autre
+ * ville, la clé est expédiée une fois le paiement en ligne effectué. Une demande contraire est ignorée.
+ */
+export function decidePayment(
+  city: string,
+  choice: PaymentMode | undefined,
+): PaymentMode {
+  return isOuagadougou(city) && choice !== "online" ? "delivery" : "online";
 }
 
 /* ------------------------------- Libellés ------------------------------- */
@@ -155,6 +198,35 @@ export function longDayLabel(day: Day): string {
   });
 }
 
+type FaqItem = { question: string; answer: string };
+
+/** Compare deux intitulés sans tenir compte des espaces insécables, de la casse ni des doubles espaces. */
+const sameQuestion = (text: string) =>
+  text
+    .replace(/[\u00a0\u202f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+
+/**
+ * FAQ de la page de la clé : les questions propres à la page (livraison, paiement, jour de livraison)
+ * passent en tête et REMPLACENT celles de la fiche produit qui portent le même intitulé (aucun doublon,
+ * même si la fiche en base contient des espaces insécables) ; les autres questions de la page viennent
+ * en dernier.
+ */
+export function mergeFaq(
+  catalog: FaqItem[],
+  page: FaqItem[],
+  leading = 3,
+): FaqItem[] {
+  const replaced = new Set(page.map((item) => sameQuestion(item.question)));
+  return [
+    ...page.slice(0, leading),
+    ...catalog.filter((item) => !replaced.has(sameQuestion(item.question))),
+    ...page.slice(leading),
+  ];
+}
+
 /** « le plus tôt possible » ou « le samedi 27 décembre 2026 ». */
 export function wishLabel(wish: DeliveryWish): string {
   return wish.kind === "asap"
@@ -162,10 +234,33 @@ export function wishLabel(wish: DeliveryWish): string {
     : `le ${longDayLabel(wish.day)}`;
 }
 
-/** Première ligne de la note de la commande : c'est là que l'équipe lit le jour voulu. */
+/** « Livraison à Ouagadougou, paiement à la livraison » / « Expédition vers Bobo-Dioulasso, paiement en ligne ». */
+export function modeLabel(
+  input: Pick<KeyOrderInput, "mode" | "payment" | "city">,
+): string {
+  const where =
+    input.mode === "livraison"
+      ? `Livraison à ${input.city}`
+      : `Expédition vers ${input.city}`;
+  return `${where}, ${input.payment === "delivery" ? "paiement à la livraison" : "paiement en ligne"}`;
+}
+
+/** Note de la commande : l'équipe y lit le jour voulu (ligne 1) et le mode (ligne 2). */
 export const WISH_NOTE_PREFIX = "Livraison souhaitée : ";
+export const MODE_NOTE_PREFIX = "Mode : ";
 export const wishNote = (wish: DeliveryWish) =>
   `${WISH_NOTE_PREFIX}${wishLabel(wish)}.`;
+export const orderNote = (
+  input: Pick<KeyOrderInput, "wish" | "mode" | "payment" | "city">,
+) => `${wishNote(input.wish)}\n${MODE_NOTE_PREFIX}${modeLabel(input)}.`;
+
+/** Relit le mode (livraison ou expédition, paiement) dans la note d'une commande. */
+export function modeFromNote(note: string | null | undefined): string | null {
+  const line = note
+    ?.split("\n")
+    .find((item) => item.startsWith(MODE_NOTE_PREFIX));
+  return line ? line.slice(MODE_NOTE_PREFIX.length).replace(/\.$/, "") : null;
+}
 
 /** Relit le jour voulu dans la note d'une commande (affichage en administration). */
 export function wishFromNote(note: string | null | undefined): string | null {
@@ -173,6 +268,17 @@ export function wishFromNote(note: string | null | undefined): string | null {
     ?.split("\n")
     .find((item) => item.startsWith(WISH_NOTE_PREFIX));
   return line ? line.slice(WISH_NOTE_PREFIX.length).replace(/\.$/, "") : null;
+}
+
+/** Les lignes « jour voulu » et « mode » d'une note de commande, pour l'e-mail à l'équipe ; null s'il n'y en a pas. */
+export function keyNoteSummary(note: string | null | undefined): string | null {
+  const lines = (note ?? "")
+    .split("\n")
+    .filter(
+      (line) =>
+        line.startsWith(WISH_NOTE_PREFIX) || line.startsWith(MODE_NOTE_PREFIX),
+    );
+  return lines.length > 0 ? lines.join("\n") : null;
 }
 
 /** Message que le client envoie à l'équipe depuis la page de remerciement. */

@@ -17,10 +17,17 @@ import {
 } from "@/lib/actions/key-order";
 import { formatPrice } from "@/lib/format";
 import { whatsappLink } from "@/lib/site";
-import { OTHER_CITY } from "@/lib/key-order/city";
+import { PAYMENT } from "@/lib/key-order/copy";
+import { OTHER_CITY, isOuagadougou } from "@/lib/key-order/city";
 import { cn } from "@/lib/utils";
 
-function Submit({ label }: { label: string }) {
+function Submit({
+  label,
+  pendingLabel,
+}: {
+  label: string;
+  pendingLabel: string;
+}) {
   const { pending } = useFormStatus();
   return (
     <Button
@@ -29,7 +36,7 @@ function Submit({ label }: { label: string }) {
       disabled={pending}
       className="font-display min-h-14 w-full text-base"
     >
-      {pending ? "Envoi en cours…" : label}
+      {pending ? pendingLabel : label}
       {pending ? null : <IconFleche size={18} />}
     </Button>
   );
@@ -40,9 +47,33 @@ const WISH_OPTIONS = [
   { value: "date", label: "Un jour précis" },
 ] as const;
 
+/** Une case à cocher en forme de carte (choix du jour, du paiement). */
+function Choice({
+  checked,
+  children,
+}: {
+  checked: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <label
+      className={cn(
+        "border-line-strong flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3 text-sm transition-colors",
+        checked
+          ? "border-brand bg-brand-50 text-brand-text"
+          : "bg-paper text-ink hover:border-brand",
+      )}
+    >
+      {children}
+    </label>
+  );
+}
+
 /**
- * Formulaire de commande de la clé : nom, prénom, numéro WhatsApp, ville, lieu de livraison, jour
- * voulu, nombre de clés, e-mail (facultatif). Les valeurs saisies restent à l'écran en cas d'erreur ;
+ * Formulaire de commande de la clé : prénom, nom, numéro WhatsApp, ville, lieu de livraison, jour
+ * voulu, nombre de clés, e-mail. Selon la ville : à Ouagadougou on LIVRE et le client choisit entre
+ * payer à la livraison ou en ligne ; ailleurs on EXPÉDIE, après un paiement en ligne obligatoire. L'e-mail
+ * n'est obligatoire que pour payer en ligne. Les valeurs saisies restent à l'écran en cas d'erreur ;
  * toutes les règles sont refaites côté serveur (lib/actions/key-order.ts).
  */
 export function KeyOrderForm({
@@ -66,7 +97,9 @@ export function KeyOrderForm({
     undefined,
   );
   const [city, setCity] = useState("");
+  const [otherCity, setOtherCity] = useState("");
   const [when, setWhen] = useState<"asap" | "date">("asap");
+  const [pay, setPay] = useState<"delivery" | "online">("delivery");
   const [quantity, setQuantity] = useState(1);
   const formRef = useRef<HTMLFormElement>(null);
   const errors = state?.fieldErrors ?? {};
@@ -80,6 +113,14 @@ export function KeyOrderForm({
   }, [state]);
 
   const bad = (field: keyof typeof errors) => !!errors[field]?.length;
+
+  // Ville réellement visée (« autre ville » tapée à la main comprise), puis mode de livraison et de paiement.
+  const typedCity = (city === OTHER_CITY ? otherCity : city).trim();
+  const known = typedCity !== "";
+  const ouaga = known && isOuagadougou(typedCity);
+  const online = known && (!ouaga || pay === "online");
+  const total = formatPrice(unitPrice * quantity);
+  const where = ouaga || !known ? "livré" : "expédié";
 
   return (
     <Form
@@ -194,6 +235,8 @@ export function KeyOrderForm({
             <Input
               id="key-otherCity"
               name="otherCity"
+              value={otherCity}
+              onChange={(event) => setOtherCity(event.target.value)}
               required
               maxLength={60}
               autoComplete="address-level2"
@@ -218,36 +261,83 @@ export function KeyOrderForm({
         <FieldError message={errors.address?.[0]} />
       </div>
 
+      {/* Livraison à Ouagadougou (paiement au choix) ou expédition (paiement en ligne obligatoire). */}
+      {!known ? (
+        <p className="text-ink-soft border-line bg-paper-raised rounded-lg border px-4 py-3 text-sm">
+          {PAYMENT.chooseCity}
+        </p>
+      ) : ouaga ? (
+        <fieldset className="flex flex-col gap-3">
+          <legend className="text-ink text-sm font-medium">
+            {PAYMENT.livraisonTitle} : comment voulez-vous payer ?
+          </legend>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Choice checked={pay === "delivery"}>
+              <input
+                type="radio"
+                name="pay"
+                value="delivery"
+                checked={pay === "delivery"}
+                onChange={() => setPay("delivery")}
+                className="accent-brand mt-0.5 size-4"
+              />
+              <span className="min-w-0">
+                <span className="block font-semibold">{PAYMENT.delivery}</span>
+                <span className="text-ink-soft mt-0.5 block text-[0.8125rem] font-normal">
+                  {PAYMENT.deliveryHint}
+                </span>
+              </span>
+            </Choice>
+            <Choice checked={pay === "online"}>
+              <input
+                type="radio"
+                name="pay"
+                value="online"
+                checked={pay === "online"}
+                onChange={() => setPay("online")}
+                className="accent-brand mt-0.5 size-4"
+              />
+              <span className="min-w-0">
+                <span className="block font-semibold">{PAYMENT.online}</span>
+                <span className="text-ink-soft mt-0.5 block text-[0.8125rem] font-normal">
+                  {PAYMENT.onlineHint}
+                </span>
+              </span>
+            </Choice>
+          </div>
+        </fieldset>
+      ) : (
+        <div className="border-brand bg-brand-50 text-ink rounded-lg border px-4 py-3 text-sm leading-relaxed">
+          <input type="hidden" name="pay" value="online" />
+          <p className="font-semibold">{PAYMENT.expedition(typedCity)}</p>
+          <p className="text-ink-soft mt-1">{PAYMENT.onlineHint}</p>
+        </div>
+      )}
+
       <fieldset className="flex flex-col gap-3">
         <legend className="text-ink text-sm font-medium">
-          Quand voulez-vous être livré ?
+          {where === "livré"
+            ? "Quand voulez-vous être livré ?"
+            : "Quand souhaitez-vous recevoir votre clé ?"}
         </legend>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {WISH_OPTIONS.map((option) => (
-            <label
-              key={option.value}
-              className={cn(
-                "border-line-strong flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-4 text-sm font-medium transition-colors",
-                when === option.value
-                  ? "border-brand bg-brand-50 text-brand-text"
-                  : "bg-paper text-ink hover:border-brand",
-              )}
-            >
+            <Choice key={option.value} checked={when === option.value}>
               <input
                 type="radio"
                 name="when"
                 value={option.value}
                 checked={when === option.value}
                 onChange={() => setWhen(option.value)}
-                className="accent-brand size-4"
+                className="accent-brand mt-0.5 size-4"
               />
-              {option.label}
-            </label>
+              <span className="font-medium">{option.label}</span>
+            </Choice>
           ))}
         </div>
         {when === "date" ? (
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="key-date">Jour de livraison souhaité</Label>
+            <Label htmlFor="key-date">Jour souhaité</Label>
             <Input
               id="key-date"
               name="date"
@@ -284,13 +374,16 @@ export function KeyOrderForm({
           <FieldError message={errors.quantity?.[0]} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="key-email">E-mail (facultatif)</Label>
+          <Label htmlFor="key-email">
+            {online ? PAYMENT.emailOnline : PAYMENT.emailOptional}
+          </Label>
           <Input
             id="key-email"
             name="email"
             type="email"
             autoComplete="email"
             maxLength={200}
+            required={online}
             aria-invalid={bad("email")}
           />
           <FieldError message={errors.email?.[0]} />
@@ -300,18 +393,23 @@ export function KeyOrderForm({
       <div className="border-line bg-paper-raised flex items-center justify-between gap-4 rounded-lg border px-4 py-3">
         <div className="min-w-0">
           <p className="text-ink-soft text-xs">
-            Total à payer à la confirmation
+            {online ? PAYMENT.totalNow : PAYMENT.totalDelivery}
           </p>
-          <p className="text-ink-faint text-xs">Livraison gratuite</p>
+          <p className="text-ink-faint text-xs">
+            {where === "livré" ? "Livraison gratuite" : "Expédition gratuite"}
+          </p>
         </div>
         <p className="font-display text-ink tabular text-[1.5rem] leading-none">
-          {formatPrice(unitPrice * quantity)}
+          {total}
         </p>
       </div>
 
-      <Submit label={submitLabel} />
+      <Submit
+        label={online ? `Payer ${total} en ligne` : submitLabel}
+        pendingLabel={online ? "Ouverture du paiement…" : "Envoi en cours…"}
+      />
       <p className="text-ink-faint text-center text-xs leading-relaxed">
-        {legal}{" "}
+        {online ? PAYMENT.onlineHint : PAYMENT.deliveryHint} {legal}{" "}
         <a
           href="/conditions-generales"
           className="underline underline-offset-4"

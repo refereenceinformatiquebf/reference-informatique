@@ -27,13 +27,13 @@ import { MAX_KEY_QUANTITY } from "@/lib/validations/order";
 import {
   ABROAD,
   BOX,
-  EXTRA_FAQ,
   FINAL,
   FORM,
   HERO,
   KNOW,
   MODULES,
   MODULE_OUTCOMES,
+  PAGE_FAQ,
   PROBLEMS,
   SECOND_WHATSAPP,
   SOLUTION,
@@ -46,6 +46,7 @@ import {
   KEY_PATH,
   KEY_SLUG,
   deliveryBounds,
+  mergeFaq,
 } from "@/lib/key-order/rules";
 
 // Typographie des pages de vente (règles .pack-type dans app/globals.css) : titres en
@@ -147,7 +148,7 @@ export default async function KeyLandingPage() {
     : 0;
   const price = formatPrice(product.price);
   const groups = product.contents ?? [];
-  const faq = [...product.faq, ...EXTRA_FAQ].map((item) => ({
+  const faq = mergeFaq(product.faq, PAGE_FAQ).map((item) => ({
     question: fr(item.question),
     answer: fr(item.answer),
   }));
@@ -243,11 +244,7 @@ export default async function KeyLandingPage() {
                   </Link>
                 </Button>
                 <ul className="text-ink-soft mt-4 flex flex-col gap-2 text-sm">
-                  {[
-                    "Livraison gratuite partout au Burkina Faso",
-                    HERO.reassurance,
-                    "Paiement par Orange Money, Wave ou Moov Money",
-                  ].map((line) => (
+                  {HERO.bullets.map((line) => (
                     <li key={line} className="flex items-start gap-2.5">
                       <Check />
                       <span className="min-w-0">{fr(line)}</span>
@@ -543,9 +540,7 @@ export default async function KeyLandingPage() {
               </div>
               <ul className="border-line mt-5 flex flex-col gap-2.5 border-t pt-5 text-sm">
                 {[
-                  "Livraison gratuite partout au Burkina Faso",
-                  "Vous ne payez rien maintenant",
-                  "Orange Money, Wave ou Moov Money",
+                  ...HERO.bullets,
                   "Une vraie personne vous répond sur WhatsApp",
                 ].map((line) => (
                   <li key={line} className="flex items-start gap-2.5">
@@ -589,17 +584,6 @@ export default async function KeyLandingPage() {
               )}
             </div>
           </div>
-          {canOrder ? (
-            <p className="text-ink-soft mt-6 text-center text-sm">
-              Vous préférez payer tout de suite par carte ou Mobile Money ?{" "}
-              <Link
-                href={`/commande/${product.slug}`}
-                className="text-brand-text font-semibold underline underline-offset-4"
-              >
-                Payer en ligne
-              </Link>
-            </p>
-          ) : null}
         </Container>
       </section>
 

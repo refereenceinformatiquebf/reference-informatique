@@ -6,18 +6,21 @@ import { isProductAvailable } from "@/lib/catalog";
 import { getProduct } from "@/lib/catalog/live";
 import { ensureProductRow } from "@/lib/catalog/db-sync";
 import { getVisitorCountry } from "@/lib/geo";
+import { prisma } from "@/lib/prisma/client";
 import { enforceRateLimit, RateLimitError } from "@/lib/rate-limit";
 import { isHoneypotFilled } from "@/lib/honeypot";
 import { runAfterResponse } from "@/lib/after-response";
 import { sendOrderAlert } from "@/lib/email/send";
 import { sendMetaInitiateCheckoutEvent } from "@/lib/meta-capi";
+import { CheckoutError, openOnlinePayment } from "@/lib/checkout/pay";
+import { cancelSaspaySession } from "@/lib/payments/saspay";
 import { dayOf } from "@/lib/availability/rules";
 import {
   KEY_PATH,
   KEY_SLUG,
   burkinaPhone,
   keyOrderSchema,
-  wishNote,
+  orderNote,
   type KeyOrderField,
   type KeyOrderInput,
 } from "@/lib/key-order/rules";
@@ -58,7 +61,11 @@ async function readSignals(): Promise<KeyOrderSignals> {
 /**
  * Commande de la clé depuis sa page de vente. Dans l'ordre : champ piège, vérification des champs
  * (rien n'est écrit tant qu'ils sont faux), pays du visiteur (refait ICI, côté serveur : une requête
- * forgée depuis l'étranger est refusée), limites de débit, commande, alerte à l'équipe.
+ * forgée depuis l'étranger est refusée), limites de débit, commande, alerte à l'équipe, puis :
+ *  - paiement à la livraison (Ouagadougou) : page de remerciement ;
+ *  - paiement en ligne (obligatoire hors Ouagadougou) : page de paiement SasPay, puis /commande/retour.
+ * Le serveur redécide lui-même du mode de paiement : un client d'une autre ville ne peut pas choisir
+ * le paiement à la livraison, même en forgeant la requête.
  */
 export async function submitKeyOrderAction(
   _state: KeyOrderState,
@@ -76,6 +83,7 @@ export async function submitKeyOrderAction(
     address: text(formData, "address"),
     when: text(formData, "when") || "asap",
     date: text(formData, "date"),
+    pay: text(formData, "pay") || undefined,
     quantity: text(formData, "quantity") || "1",
     email: text(formData, "email"),
   });
@@ -91,7 +99,8 @@ export async function submitKeyOrderAction(
   let target: string;
   try {
     const product = await getProduct(KEY_SLUG);
-    if (!product || !isProductAvailable(product, await getVisitorCountry())) {
+    const country = await getVisitorCountry();
+    if (!product || !isProductAvailable(product, country)) {
       return { error: NOT_AVAILABLE };
     }
 
@@ -112,7 +121,8 @@ export async function submitKeyOrderAction(
       signals,
     });
 
-    // L'équipe est prévenue tout de suite (le client, lui, n'attend personne).
+    // L'équipe est prévenue tout de suite, quel que soit le mode de paiement (le client, lui,
+    // n'attend personne). Le paiement en ligne, une fois confirmé, déclenche son propre e-mail.
     const phone = burkinaPhone(input.phone);
     runAfterResponse(async () => {
       await Promise.allSettled([
@@ -126,13 +136,13 @@ export async function submitKeyOrderAction(
           productName: product.name,
           amount: saved.amount,
           quantity: input.quantity,
-          channel: "WHATSAPP",
+          channel: input.payment === "online" ? "BOUTIQUE" : "WHATSAPP",
           shipping: {
             city: input.city,
             address: input.address,
             phone,
           },
-          note: wishNote(input.wish),
+          note: orderNote(input),
         }),
         sendMetaInitiateCheckoutEvent({
           eventId: `${saved.orderId}-initiate`,
@@ -145,9 +155,32 @@ export async function submitKeyOrderAction(
       ]);
     });
 
-    target = `${KEY_PATH}/merci?commande=${saved.orderId}`;
+    if (input.payment === "delivery") {
+      // Passé du paiement en ligne au paiement à la livraison : l'ancienne page de paiement se ferme.
+      if (saved.staleSessionId) {
+        await cancelSaspaySession(saved.staleSessionId).catch((error) =>
+          console.error("[submitKeyOrder] ancienne session non fermée", error),
+        );
+      }
+      target = `${KEY_PATH}/merci?commande=${saved.orderId}`;
+    } else {
+      const order = await prisma.order.findUniqueOrThrow({
+        where: { id: saved.orderId },
+      });
+      const payment = await openOnlinePayment({
+        order,
+        profile,
+        productName: product.name,
+        visitorCountry: country,
+      });
+      // Déjà payée (paiement précédent confirmé en retard) : on ne fait jamais payer deux fois.
+      target = payment.paid
+        ? `/commande/retour?order=${saved.orderId}&deja=1`
+        : payment.checkoutUrl;
+    }
   } catch (error) {
     if (error instanceof RateLimitError) return { error: error.message };
+    if (error instanceof CheckoutError) return { error: error.message };
     console.error("[submitKeyOrder]", error);
     return {
       error:

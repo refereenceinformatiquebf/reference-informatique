@@ -8,7 +8,13 @@ import {
   placeholderEmail,
 } from "@/lib/checkout/placeholder-email";
 import { addOrderEvent } from "@/lib/orders";
-import { burkinaPhone, wishLabel, wishNote, type KeyOrderInput } from "./rules";
+import {
+  burkinaPhone,
+  modeLabel,
+  orderNote,
+  wishLabel,
+  type KeyOrderInput,
+} from "./rules";
 
 type Db = Pick<typeof prisma, "order" | "orderEvent">;
 
@@ -23,12 +29,17 @@ export type KeyOrderSignals = {
 const ACTOR = "Formulaire de la page de vente";
 
 /**
- * Enregistre la commande de la clé, en attente de confirmation : le client paiera par Mobile Money après
- * l'appel de l'équipe (même parcours que « commander par WhatsApp », voir lib/actions/order.ts).
+ * Enregistre la commande de la clé, en attente de paiement :
+ *  - paiement À LA LIVRAISON (Ouagadougou seulement) : commande « WhatsApp » ; l'équipe confirme, livre,
+ *    encaisse puis valide le paiement dans l'administration ;
+ *  - paiement EN LIGNE : commande « boutique » ; l'action ouvre ensuite la page de paiement SasPay, et le
+ *    paiement confirmé déclenche l'e-mail à l'équipe (lib/orders.ts, notifyPaymentConfirmed).
  *
  * Le montant est TOUJOURS calculé ici : prix du catalogue × quantité, jamais lu du formulaire. Un client
- * qui renvoie le formulaire (double clic, nouvelle tentative) ne crée pas de doublon : sa commande en
- * attente est mise à jour. Le jour de livraison voulu s'écrit en première ligne de la note de la commande.
+ * qui renvoie le formulaire (double clic, nouvelle tentative, changement de mode de paiement) ne crée pas
+ * de doublon : sa commande en attente est mise à jour. Le jour voulu et le mode s'écrivent dans la note.
+ * `staleSessionId` : une page de paiement encore ouverte à fermer, si le client est passé au paiement à la
+ * livraison.
  */
 export async function saveKeyOrder(params: {
   profileId: string;
@@ -37,16 +48,27 @@ export async function saveKeyOrder(params: {
   input: KeyOrderInput;
   signals: KeyOrderSignals;
   db?: Db;
-}): Promise<{ orderId: string; amount: number; isNew: boolean }> {
+}): Promise<{
+  orderId: string;
+  amount: number;
+  isNew: boolean;
+  staleSessionId: string | null;
+}> {
   const { profileId, productId, unitPrice, input, signals } = params;
   const db = params.db ?? prisma;
   const amount = unitPrice * input.quantity;
+  const online = input.payment === "online";
+  const channel = online ? ("BOUTIQUE" as const) : ("WHATSAPP" as const);
+  const paymentProvider = online
+    ? ("SASPAY" as const)
+    : ("WHATSAPP_MANUAL" as const);
   const shipping = {
     shippingCity: input.city,
     shippingAddress: input.address,
     shippingPhone: burkinaPhone(input.phone),
   };
-  const note = wishNote(input.wish);
+  const note = orderNote(input);
+  const summary = `${modeLabel(input)}. Livraison souhaitée ${wishLabel(input.wish)}.`;
   const events = db as Parameters<typeof addOrderEvent>[4];
 
   const pending = await db.order.findFirst({
@@ -59,8 +81,8 @@ export async function saveKeyOrder(params: {
         amount,
         unitPrice,
         quantity: input.quantity,
-        channel: "WHATSAPP",
-        paymentProvider: "WHATSAPP_MANUAL",
+        channel,
+        paymentProvider,
         ...shipping,
         internalNote: note,
         ...signals,
@@ -69,11 +91,16 @@ export async function saveKeyOrder(params: {
     await addOrderEvent(
       pending.id,
       "UPDATED",
-      `Commande mise à jour depuis la page de vente de la clé. Livraison souhaitée ${wishLabel(input.wish)}.`,
+      `Commande mise à jour depuis la page de vente de la clé. ${summary}`,
       ACTOR,
       events,
     );
-    return { orderId: pending.id, amount, isNew: false };
+    return {
+      orderId: pending.id,
+      amount,
+      isNew: false,
+      staleSessionId: online ? null : pending.providerSessionId,
+    };
   }
 
   const order = await db.order.create({
@@ -83,8 +110,8 @@ export async function saveKeyOrder(params: {
       amount,
       unitPrice,
       quantity: input.quantity,
-      channel: "WHATSAPP",
-      paymentProvider: "WHATSAPP_MANUAL",
+      channel,
+      paymentProvider,
       status: "EN_ATTENTE",
       accessToken: newAccessToken(),
       ...shipping,
@@ -95,11 +122,11 @@ export async function saveKeyOrder(params: {
   await addOrderEvent(
     order.id,
     "CREATED",
-    `Commande créée depuis la page de vente de la clé (formulaire). Livraison souhaitée ${wishLabel(input.wish)}.`,
+    `Commande créée depuis la page de vente de la clé (formulaire). ${summary}`,
     ACTOR,
     events,
   );
-  return { orderId: order.id, amount, isNew: true };
+  return { orderId: order.id, amount, isNew: true, staleSessionId: null };
 }
 
 /**
