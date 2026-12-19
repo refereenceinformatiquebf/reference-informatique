@@ -274,19 +274,36 @@ describe("livraison à Ouagadougou, expédition ailleurs ; paiement", () => {
     assert.equal(result.data.payment, "delivery");
   });
 
-  it("l'e-mail devient obligatoire dès que le paiement est en ligne (page de paiement et reçu)", () => {
-    const expedition = parse({ city: "Bobo-Dioulasso" });
-    assert.equal(expedition.success, false);
-    assert.ok(
-      !expedition.success &&
-        expedition.error.issues.some((i) => i.path[0] === "email"),
+  it("l'e-mail n'est jamais obligatoire, même pour payer en ligne", () => {
+    const cases: Record<string, string>[] = [
+      { city: "Bobo-Dioulasso" },
+      { pay: "online" },
+      { pay: "delivery" },
+    ];
+    for (const overrides of cases) {
+      const result = parse(overrides);
+      assert.ok(result.success, JSON.stringify(overrides));
+      assert.equal(result.data.email, null);
+    }
+    const form = read("components/key/key-order-form.tsx");
+    assert.match(form, /\{PAYMENT\.email\}/);
+    assert.doesNotMatch(form, /required=\{online\}/);
+    assert.match(read("lib/key-order/copy.ts"), /"E-mail \(pas obligatoire\)"/);
+  });
+
+  it("paiement en ligne sans e-mail : adresse technique pour SasPay, seulement pour une commande à livrer", () => {
+    const pay = read("lib/checkout/pay.ts");
+    assert.match(
+      pay,
+      /order\.shippingCity && order\.shippingPhone\s*\? placeholderEmail\(order\.shippingPhone\)\s*: null/,
     );
-    assert.equal(parse({ pay: "online" }).success, false);
-    assert.equal(parse({ pay: "delivery" }).success, true);
-    assert.equal(
-      parse({ city: "Bobo-Dioulasso", email: "awa@exemple.com" }).success,
-      true,
-    );
+    // La fiche et le journal de la commande ne montrent jamais cette adresse.
+    assert.match(pay, /clientEmail \?\? profile\.name/);
+    // La page de retour n'annonce aucun lien par e-mail à qui n'en a pas donné.
+    const back = read("app/commande/retour/page.tsx");
+    assert.match(back, /delivery === "cle-physique" && !order\.profile\.email/);
+    assert.match(back, /isOwner \|\| noEmail/);
+    assert.match(back, /isPaid && !isOwner && !noEmail/);
   });
 
   it("la note de la commande dit le jour voulu et le mode, et se relit", () => {

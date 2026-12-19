@@ -4,6 +4,7 @@ import type { Order, Profile } from "@/lib/generated/prisma/client";
 import { isHomeCountry } from "@/lib/geo";
 import type { CountryCode } from "@/lib/catalog/types";
 import { SITE } from "@/lib/site";
+import { placeholderEmail } from "@/lib/checkout/placeholder-email";
 import { formatPrice } from "@/lib/format";
 import {
   cancelSaspaySession,
@@ -45,7 +46,15 @@ export async function openOnlinePayment(params: {
     if (alreadyPaid) return { paid: true };
   }
 
-  const email = await getClientEmail(profile);
+  const clientEmail = await getClientEmail(profile);
+  // Commande à livrer (la clé) : l'e-mail n'est pas obligatoire. SasPay en exige un : on lui donne
+  // l'adresse technique du numéro, à laquelle rien n'est écrit. Un produit numérique, lui, a besoin
+  // d'une vraie adresse pour être remis.
+  const email =
+    clientEmail ??
+    (order.shippingCity && order.shippingPhone
+      ? placeholderEmail(order.shippingPhone)
+      : null);
   if (!email) {
     throw new CheckoutError(
       "Nous n'avons pas d'adresse email pour cette commande : impossible de lancer le paiement en ligne. Commandez par WhatsApp, nous vous aiderons.",
@@ -80,7 +89,7 @@ export async function openOnlinePayment(params: {
     order.id,
     "SESSION_OPENED",
     `Page de paiement SasPay ouverte (${formatPrice(order.amount)}).`,
-    email,
+    clientEmail ?? profile.name,
   );
 
   // L'ancienne page de paiement ne doit plus rester utilisable.

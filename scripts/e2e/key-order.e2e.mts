@@ -160,12 +160,12 @@ try {
 
       // 4. Hors Ouagadougou : expédition, paiement EN LIGNE obligatoire, commande « boutique » SasPay
       const clientWithEmail = { email: "essai.cle@example.com" };
-      ok("hors Ouagadougou, sans e-mail : refusé (la page de paiement en a besoin)", () => {
-        assert.throws(() => parse({ city: "Bobo-Dioulasso" }));
-        assert.throws(() => parse({ city: "Bobo-Dioulasso", email: "" }));
+      ok("hors Ouagadougou, sans e-mail : accepté (l'e-mail n'est pas obligatoire)", () => {
+        assert.equal(parse({ city: "Bobo-Dioulasso" }).email, null);
+        assert.equal(parse({ city: "Bobo-Dioulasso", email: "" }).payment, "online");
       });
-      ok("Ouagadougou, « payer en ligne » sans e-mail : refusé aussi", () => {
-        assert.throws(() => parse({ pay: "online" }));
+      ok("Ouagadougou, « payer en ligne » sans e-mail : accepté aussi", () => {
+        assert.equal(parse({ pay: "online" }).email, null);
       });
       const online = parse({ city: "Bobo-Dioulasso", station: "TSR", ...clientWithEmail });
       ok("règles : expédition + paiement en ligne imposé, même si le formulaire dit « à la livraison »", () => {

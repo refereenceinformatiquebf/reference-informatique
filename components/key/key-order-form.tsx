@@ -79,7 +79,7 @@ function Choice({
  * Formulaire de commande de la clé : prénom, nom, numéro WhatsApp, ville, lieu de livraison ou gare, jour
  * voulu, nombre de clés, e-mail. Selon la ville : à Ouagadougou on LIVRE (lieu, position facultative) et le
  * client choisit entre payer à la livraison ou en ligne ; ailleurs on EXPÉDIE à une gare, après un paiement
- * en ligne obligatoire. L'e-mail n'est obligatoire que pour payer en ligne. Les valeurs saisies restent à l'écran en cas d'erreur ;
+ * en ligne obligatoire. L'e-mail n'est jamais obligatoire. Les valeurs saisies restent à l'écran en cas d'erreur ;
  * toutes les règles sont refaites côté serveur (lib/actions/key-order.ts).
  */
 export function KeyOrderForm({
@@ -430,16 +430,13 @@ export function KeyOrderForm({
           <FieldError message={errors.quantity?.[0]} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="key-email">
-            {online ? PAYMENT.emailOnline : PAYMENT.emailOptional}
-          </Label>
+          <Label htmlFor="key-email">{PAYMENT.email}</Label>
           <Input
             id="key-email"
             name="email"
             type="email"
             autoComplete="email"
             maxLength={200}
-            required={online}
             aria-invalid={bad("email")}
           />
           <FieldError message={errors.email?.[0]} />

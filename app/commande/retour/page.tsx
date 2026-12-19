@@ -107,6 +107,8 @@ export default async function CommandeRetourPage({
   const maskedEmail = order.profile.email
     ? maskEmail(order.profile.email)
     : "votre adresse email";
+  // La clé se commande et se paie aussi sans e-mail : aucun lien à annoncer ni à renvoyer.
+  const noEmail = delivery === "cle-physique" && !order.profile.email;
   const closed =
     order.status === "ANNULE" ||
     order.status === "REMBOURSE" ||
@@ -138,11 +140,12 @@ export default async function CommandeRetourPage({
         ? "Votre clé USB est expédiée gratuitement : nous vous contactons pour convenir de l'expédition."
         : PAID_MESSAGE[delivery ?? "numerique"]
     }`;
-    body = isOwner
-      ? base
-      : delivery === "cle-physique"
-        ? `${base} Le lien pour suivre la livraison est envoyé à ${maskedEmail} : pas de compte à créer.`
-        : `${base} Votre lien d'accès personnel est envoyé à ${maskedEmail} : un clic ouvre votre achat, sans mot de passe.`;
+    body =
+      isOwner || noEmail
+        ? base
+        : delivery === "cle-physique"
+          ? `${base} Le lien pour suivre la livraison est envoyé à ${maskedEmail} : pas de compte à créer.`
+          : `${base} Votre lien d'accès personnel est envoyé à ${maskedEmail} : un clic ouvre votre achat, sans mot de passe.`;
   } else if (closed) {
     body =
       "Cette commande est clôturée. Vous pouvez en passer une nouvelle depuis la boutique, ou nous écrire sur WhatsApp.";
@@ -202,6 +205,20 @@ export default async function CommandeRetourPage({
                   ? "Voir mes commandes"
                   : "Accéder à mon achat"}
               </Link>
+            </Button>
+          ) : noEmail ? (
+            <Button asChild size="lg" variant="outline">
+              <a
+                href={whatsappLinkForDelivery(
+                  delivery,
+                  `Bonjour, j'ai payé « ${productName} » en ligne. Référence : ${order.id}`,
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <IconWhatsapp size={18} />
+                Nous écrire sur WhatsApp
+              </a>
             </Button>
           ) : (
             <>
@@ -264,7 +281,7 @@ export default async function CommandeRetourPage({
         </p>
       ) : null}
 
-      {isPaid && !isOwner ? (
+      {isPaid && !isOwner && !noEmail ? (
         <p className="text-ink-faint mt-8 text-xs leading-relaxed">
           Ce lien d&apos;accès est personnel. Plus tard, votre adresse email
           suffit pour retrouver vos achats :{" "}

@@ -1,5 +1,4 @@
 import Image from "next/image";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Badge } from "@/components/ui/badge";
@@ -31,8 +30,6 @@ import {
   MODULES,
   MODULE_OUTCOMES,
   PAGE_FAQ,
-  PROBLEMS,
-  SECOND_WHATSAPP,
   SOLUTION,
   STATS,
   STEPS,
@@ -262,45 +259,12 @@ export default async function KeyLandingPage() {
         </Container>
       </section>
 
-      {/* ============================ Problèmes ============================ */}
-      <section className="bg-paper-raised py-12 sm:py-16">
-        <Container className="max-w-3xl">
-          <SectionTitle title={PROBLEMS.title} />
-          <ul className="mt-8 flex flex-col gap-4">
-            {PROBLEMS.items.map((item, index) => (
-              <li
-                key={item.title}
-                className="border-line bg-paper flex items-start gap-4 rounded-xl border p-4 sm:p-5"
-              >
-                <span
-                  aria-hidden
-                  className="font-display bg-brand-50 text-brand-text flex size-9 shrink-0 items-center justify-center rounded-full text-sm"
-                >
-                  {index + 1}
-                </span>
-                <div className="min-w-0">
-                  <h3 className="text-ink text-[1.0625rem] leading-snug">
-                    {fr(item.title)}
-                  </h3>
-                  <p className="text-ink-soft mt-1.5 leading-[1.7]">
-                    {fr(item.text)}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <p className="border-brand bg-paper font-display text-ink mt-8 rounded-r-lg border-l-4 px-5 py-4 text-[1.1875rem] leading-snug">
-            {fr(PROBLEMS.verdict)}
-          </p>
-        </Container>
-      </section>
-
       {/* ============================ Solution ============================ */}
       <section className="bg-paper py-12 sm:py-16">
         <Container>
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
             <div className="flex flex-col gap-5">
-              <SectionTitle eyebrow={SOLUTION.eyebrow} title={SOLUTION.title} />
+              <SectionTitle title={SOLUTION.title} />
               {SOLUTION.paragraphs.map((paragraph) => (
                 <p key={paragraph} className={LEAD}>
                   {fr(paragraph)}
@@ -560,32 +524,6 @@ export default async function KeyLandingPage() {
               </a>
             </Button>
           </div>
-          <p className="mt-6 text-sm text-white/70">
-            {SITE.phoneDisplay} · {SECOND_WHATSAPP.display}
-          </p>
-          <p className="mt-6 text-xs text-white/55">
-            {SITE.name} · Burkina Faso ·{" "}
-            <Link
-              href="/conditions-generales"
-              className="underline underline-offset-4"
-            >
-              Conditions générales
-            </Link>
-            {" · "}
-            <Link
-              href="/politique-de-confidentialite"
-              className="underline underline-offset-4"
-            >
-              Confidentialité
-            </Link>
-            {" · "}
-            <Link
-              href="/mentions-legales"
-              className="underline underline-offset-4"
-            >
-              Mentions légales
-            </Link>
-          </p>
         </Container>
       </section>
 

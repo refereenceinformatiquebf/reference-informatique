@@ -158,15 +158,6 @@ export function keyOrderSchema(today: Day) {
             "Indiquez le nom de la gare, ou choisissez « Sans préférence ».",
         });
       }
-      // Le paiement en ligne a besoin d'une adresse e-mail (page de paiement et reçu).
-      if (decidePayment(city, value.pay) === "online" && value.email === null) {
-        context.addIssue({
-          code: "custom",
-          path: ["email"],
-          message:
-            "Indiquez votre adresse e-mail : elle sert à la page de paiement et à votre reçu.",
-        });
-      }
       if (value.when === "date") {
         const day = value.date ?? "";
         if (!isDay(day) || day < min || day > max) {

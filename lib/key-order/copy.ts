@@ -12,12 +12,6 @@ import type { Faq } from "@/lib/catalog/types";
 /** « Plus de 1 700 clients satisfaits » : chiffre donné par le propriétaire (19 décembre 2026). */
 export const CLIENTS_CLAIM = "1 700+";
 
-/** Second numéro WhatsApp de l'affiche du propriétaire. */
-export const SECOND_WHATSAPP = {
-  digits: "22673774086",
-  display: "+226 73 77 40 86",
-};
-
 export const HERO = {
   eyebrow: "Clé USB VIP · 64 Go · 11 formations",
   title:
@@ -45,8 +39,7 @@ export const PAYMENT = {
     `Expédition vers ${city}. Nous expédions votre clé gratuitement dès que votre paiement en ligne est confirmé.`,
   chooseCity:
     "Choisissez votre ville : à Ouagadougou nous livrons, ailleurs nous expédions.",
-  emailOnline: "E-mail (pour le reçu de paiement)",
-  emailOptional: "E-mail (facultatif)",
+  email: "E-mail (pas obligatoire)",
   totalNow: "À payer maintenant",
   totalDelivery: "À payer à la livraison",
 };
@@ -75,35 +68,7 @@ export const STATS: { value: string; label: string }[] = [
   { value: "64 Go", label: "de contenus" },
 ];
 
-export const PROBLEMS = {
-  title: "Vous vous reconnaissez peut-être dans l'une de ces situations",
-  items: [
-    {
-      title: "L'offre d'emploi demande « Excel ».",
-      text: "Presque toutes les offres de bureau demandent Excel, Word ou PowerPoint. Vous vous en servez un peu, mais pas assez pour le dire avec assurance.",
-    },
-    {
-      title: "Une tâche de dix minutes vous en prend cent vingt.",
-      text: "Un tableau qui refuse de calculer, un rapport mal mis en page, une présentation brouillonne : chaque fois, des heures perdues.",
-    },
-    {
-      title: "Les autres utilisent l'IA, et vous regardez.",
-      text: "ChatGPT et l'intelligence artificielle changent déjà la façon de travailler. Sans mode d'emploi, on ne sait pas par où commencer.",
-    },
-    {
-      title: "Se former en ligne coûte des mégas.",
-      text: "Les vidéos qui s'arrêtent, le forfait qui fond, la connexion qui lâche au mauvais moment : on abandonne avant d'avoir fini.",
-    },
-    {
-      title: "Tout est éparpillé.",
-      text: "Des vidéos prises au hasard, des PDF perdus, aucun parcours du débutant à l'avancé. On ne sait jamais quoi regarder ensuite.",
-    },
-  ],
-  verdict: "Cette clé règle ces cinq problèmes d'un coup.",
-};
-
 export const SOLUTION = {
-  eyebrow: "La solution",
   title: "Une clé. Tout est dessus.",
   paragraphs: [
     "Nous avons réuni, dans un ordre qui a du sens, les formations les plus utiles au travail et en affaires : la bureautique, l'intelligence artificielle, le marketing digital, l'anglais, la création visuelle et la vidéo.",
