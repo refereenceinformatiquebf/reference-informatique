@@ -64,8 +64,8 @@ export const PLACE = {
 export const STATS: { value: string; label: string }[] = [
   { value: CLIENTS_CLAIM, label: "clients satisfaits" },
   { value: "11", label: "formations" },
-  { value: "100", label: "livres PDF" },
-  { value: "64 Go", label: "de contenus" },
+  { value: "+100", label: "livres PDF" },
+  { value: "64", label: "Giga" },
 ];
 
 export const SOLUTION = {
@@ -127,7 +127,7 @@ export const MODULE_OUTCOMES: Record<string, string> = {
     "Vous savez trouver des clients et vendre sur internet, pour faire grandir votre activité ou lancer la vôtre.",
   Anglais:
     "Vous comprenez mieux et vous osez parler : un vrai plus pour un emploi, un concours, un voyage ou un client étranger.",
-  "100 meilleurs livres PDF pour entreprendre":
+  "+100 livres PDF pour entreprendre":
     "Vous avez toute une bibliothèque sous la main pour penser, décider et diriger comme un entrepreneur.",
   "Infographie et design avec Canva":
     "Vous créez vous-même vos affiches et vos visuels, sans payer un graphiste à chaque publication.",
@@ -175,7 +175,7 @@ export const MODULE_TILES: Record<
     background: "#012169",
     image: "/produits/cles/formations/anglais.webp",
   },
-  "100 meilleurs livres PDF pour entreprendre": {
+  "+100 livres PDF pour entreprendre": {
     glyph: "PDF",
     background: "#1565C0",
   },
@@ -208,7 +208,7 @@ export const WHY = {
     {
       icon: "video" as IconKey,
       title: "Des vidéos claires, étape par étape",
-      text: "Des vidéos en haute définition et des manuels PDF, du niveau débutant au niveau avancé.",
+      text: "Des vidéos complètes et des manuels PDF, du niveau débutant au niveau avancé.",
     },
     {
       icon: "certificat" as IconKey,
@@ -233,8 +233,8 @@ export const BOX = {
   title: "Ce que vous recevez",
   items: [
     "Une clé USB HP de 64 Go (USB 3.0), prête à brancher",
-    "11 formations en vidéo HD, avec leurs manuels PDF",
-    "100 livres PDF pour entreprendre",
+    "11 formations en vidéos complètes, avec leurs manuels PDF",
+    "+100 livres PDF pour entreprendre",
     "Une attestation de formation après chaque module terminé",
     "L'assistance WhatsApp après votre achat",
     "La livraison à Ouagadougou ou l'expédition vers les autres villes, gratuite",

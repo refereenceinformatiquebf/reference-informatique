@@ -280,15 +280,17 @@ export default async function KeyLandingPage() {
                 className="h-64 w-auto drop-shadow-lg sm:h-72"
               />
               <ul className="flex min-w-0 flex-col gap-3">
-                {["Vidéos HD", "Manuels PDF", "Sans internet"].map((label) => (
-                  <li
-                    key={label}
-                    className="border-line bg-paper text-ink inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium shadow-sm"
-                  >
-                    <Check />
-                    {fr(label)}
-                  </li>
-                ))}
+                {["Vidéos complètes", "Manuels PDF", "Sans internet"].map(
+                  (label) => (
+                    <li
+                      key={label}
+                      className="border-line bg-paper text-ink inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium shadow-sm"
+                    >
+                      <Check />
+                      {fr(label)}
+                    </li>
+                  ),
+                )}
               </ul>
             </div>
           </div>

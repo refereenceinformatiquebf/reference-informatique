@@ -69,12 +69,12 @@ export const KEYS: Product[] = [
     ],
     story: [
       "Excel, Word, PowerPoint : on les retrouve dans la plupart des métiers de bureau, et on ne les apprend presque jamais vraiment. Résultat, on perd des heures sur des tâches qui devraient prendre dix minutes.",
-      "La Clé de Formations Complètes rassemble au même endroit les formations qui servent tout de suite : la bureautique de A à Z, l'intelligence artificielle et ChatGPT, le marketing digital, l'anglais, la création visuelle avec Canva et le montage vidéo avec CapCut. À cela s'ajoutent 100 livres PDF pour entreprendre.",
+      "La Clé de Formations Complètes rassemble au même endroit les formations qui servent tout de suite : la bureautique de A à Z, l'intelligence artificielle et ChatGPT, le marketing digital, l'anglais, la création visuelle avec Canva et le montage vidéo avec CapCut. À cela s'ajoutent +100 livres PDF pour entreprendre.",
       "Vous branchez la clé à votre ordinateur et vous apprenez, même sans connexion internet.",
     ],
     highlights: [
       "11 modules, du niveau débutant au niveau avancé",
-      "Vidéos HD et manuels PDF",
+      "Vidéos complètes et manuels PDF",
       "Fonctionne sans internet : vous branchez, vous apprenez",
       "Accès à vie : la clé est à vous, pour toujours",
       "Une attestation de formation après chaque module terminé",
@@ -126,7 +126,7 @@ export const KEYS: Product[] = [
           },
           { name: "Anglais", detail: "Débutant, intermédiaire et avancé" },
           {
-            name: "100 meilleurs livres PDF pour entreprendre",
+            name: "+100 livres PDF pour entreprendre",
             detail: "Pour développer votre leadership et vos compétences",
           },
         ],

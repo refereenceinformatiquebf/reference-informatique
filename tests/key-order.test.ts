@@ -835,10 +835,10 @@ describe("les textes", () => {
     assert.equal(COPY.CLIENTS_CLAIM, "1 700+");
     assert.ok(
       COPY.STATS.some(
-        (stat) => stat.value === "100" && /livres/.test(stat.label),
+        (stat) => stat.value === "+100" && /livres/.test(stat.label),
       ),
     );
-    assert.ok(COPY.BOX.items.includes("100 livres PDF pour entreprendre"));
+    assert.ok(COPY.BOX.items.includes("+100 livres PDF pour entreprendre"));
     assert.doesNotMatch(all, /OTG/);
     assert.doesNotMatch(
       JSON.stringify([COPY.KNOW, COPY.PAGE_FAQ, COPY.MODULE_OUTCOMES]),
