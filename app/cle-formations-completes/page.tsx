@@ -307,7 +307,7 @@ export default async function KeyLandingPage() {
           />
 
           {/* Excel avancé : le module que les clients regardent en premier. */}
-          <div className="bg-brand-900 mt-10 overflow-hidden rounded-2xl p-6 text-white sm:p-8">
+          <div className="border-line border-t-success bg-paper mt-10 overflow-hidden rounded-2xl border border-t-4 p-6 sm:p-8">
             <div className="flex flex-col gap-5 md:flex-row-reverse md:items-center md:justify-between md:gap-8">
               <Image
                 src={EXCEL.banner}
@@ -318,13 +318,13 @@ export default async function KeyLandingPage() {
                 className="h-auto w-full rounded-xl md:w-72 md:shrink-0"
               />
               <div className="min-w-0">
-                <p className="text-sm font-semibold tracking-wide text-white/75 uppercase">
+                <p className="text-success-text text-sm font-semibold tracking-wide uppercase">
                   {fr(EXCEL.eyebrow)}
                 </p>
-                <h3 className="mt-3 text-[1.5rem] leading-tight text-white sm:text-[1.875rem]">
+                <h3 className="text-ink mt-3 text-[1.5rem] leading-tight sm:text-[1.875rem]">
                   {fr(EXCEL.title)}
                 </h3>
-                <p className="mt-2 max-w-2xl leading-[1.7] text-white/80">
+                <p className="text-ink-soft mt-2 max-w-2xl leading-[1.7]">
                   {fr(EXCEL.lead)}
                 </p>
               </div>
@@ -333,14 +333,14 @@ export default async function KeyLandingPage() {
               {EXCEL.gains.map((gain) => (
                 <li
                   key={gain.title}
-                  className="flex items-start gap-3 rounded-xl bg-white/10 p-4 ring-1 ring-white/15"
+                  className="border-line flex items-start gap-3 rounded-xl border p-4"
                 >
-                  <Check light />
+                  <Check />
                   <div className="min-w-0">
-                    <h4 className="text-[1.0625rem] leading-snug text-white">
+                    <h4 className="text-ink text-[1.0625rem] leading-snug">
                       {fr(gain.title)}
                     </h4>
-                    <p className="mt-1 text-[0.9375rem] leading-[1.65] text-white/80">
+                    <p className="text-ink-soft mt-1 text-[0.9375rem] leading-[1.65]">
                       {fr(gain.text)}
                     </p>
                   </div>
@@ -349,7 +349,6 @@ export default async function KeyLandingPage() {
             </ul>
             <Button
               asChild
-              variant="inverse"
               size="lg"
               className="font-display mt-6 min-h-14 w-full text-base sm:w-auto"
               id="excel-cta"
