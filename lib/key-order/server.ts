@@ -47,6 +47,8 @@ export async function saveKeyOrder(params: {
   unitPrice: number;
   input: KeyOrderInput;
   signals: KeyOrderSignals;
+  /** Commande passée par le propriétaire en mode test : la note le dit à l'équipe. */
+  test?: boolean;
   db?: Db;
 }): Promise<{
   orderId: string;
@@ -67,7 +69,7 @@ export async function saveKeyOrder(params: {
     shippingAddress: input.address,
     shippingPhone: burkinaPhone(input.phone),
   };
-  const note = orderNote(input);
+  const note = orderNote(input, params.test === true);
   const summary = `${modeLabel(input)}. Livraison souhaitée ${wishLabel(input.wish)}.`;
   const events = db as Parameters<typeof addOrderEvent>[4];
 

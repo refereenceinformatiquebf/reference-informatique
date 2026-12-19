@@ -250,9 +250,16 @@ export const WISH_NOTE_PREFIX = "Livraison souhaitée : ";
 export const MODE_NOTE_PREFIX = "Mode : ";
 export const wishNote = (wish: DeliveryWish) =>
   `${WISH_NOTE_PREFIX}${wishLabel(wish)}.`;
+/** Ligne ajoutée aux commandes passées par le propriétaire en mode test (lib/auth/test-country.ts). */
+export const TEST_NOTE_LINE = "Commande d'essai (mode test du propriétaire).";
+/** Cette commande a-t-elle été passée en mode test ? (pas d'événement publicitaire pour elle) */
+export const isTestOrderNote = (note: string | null | undefined) =>
+  (note ?? "").split("\n").includes(TEST_NOTE_LINE);
 export const orderNote = (
   input: Pick<KeyOrderInput, "wish" | "mode" | "payment" | "city">,
-) => `${wishNote(input.wish)}\n${MODE_NOTE_PREFIX}${modeLabel(input)}.`;
+  test = false,
+) =>
+  `${wishNote(input.wish)}\n${MODE_NOTE_PREFIX}${modeLabel(input)}.${test ? `\n${TEST_NOTE_LINE}` : ""}`;
 
 /** Relit le mode (livraison ou expédition, paiement) dans la note d'une commande. */
 export function modeFromNote(note: string | null | undefined): string | null {
@@ -270,13 +277,15 @@ export function wishFromNote(note: string | null | undefined): string | null {
   return line ? line.slice(WISH_NOTE_PREFIX.length).replace(/\.$/, "") : null;
 }
 
-/** Les lignes « jour voulu » et « mode » d'une note de commande, pour l'e-mail à l'équipe ; null s'il n'y en a pas. */
+/** Les lignes « jour voulu », « mode » et « commande d'essai » d'une note de commande, pour l'e-mail à l'équipe ; null s'il n'y en a pas. */
 export function keyNoteSummary(note: string | null | undefined): string | null {
   const lines = (note ?? "")
     .split("\n")
     .filter(
       (line) =>
-        line.startsWith(WISH_NOTE_PREFIX) || line.startsWith(MODE_NOTE_PREFIX),
+        line.startsWith(WISH_NOTE_PREFIX) ||
+        line.startsWith(MODE_NOTE_PREFIX) ||
+        line === TEST_NOTE_LINE,
     );
   return lines.length > 0 ? lines.join("\n") : null;
 }

@@ -19,10 +19,12 @@ export { PRODUCT_KINDS, PRODUCT_KIND_ORDER } from "./kinds";
  * typographie française (espaces insécables) une seule fois au chargement.
  *
  * Règle d'accès par pays (voir lib/geo.ts) : un produit avec `restrictedTo`
- * n'est visible, listable et achetable que depuis ces pays. Toute page, tout
- * plan de site et toute action de commande doivent passer par
- * `isProductAvailable` — jamais lire `ALL_PRODUCTS` directement pour
- * l'afficher à un visiteur.
+ * n'est listé et achetable que depuis ces pays. Toute liste, tout plan de site
+ * et toute action de commande doivent passer par `isProductAvailable` — jamais
+ * lire `ALL_PRODUCTS` directement pour l'afficher à un visiteur. Exception
+ * voulue : la FICHE d'un produit réservé s'ouvre par son lien direct depuis
+ * n'importe quel pays (publicité, WhatsApp), sans bouton de commande et non
+ * indexée.
  */
 
 export const ALL_PRODUCTS: Product[] = deepFr([...KEYS, ...PRODUCTS]).sort(

@@ -5,6 +5,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { Shell } from "@/components/shell";
 import { JsonLd } from "@/components/json-ld";
 import { MetaPixel } from "@/components/marketing/meta-pixel";
+import { TestModeBanner } from "@/components/marketing/test-mode-banner";
 import { SITE } from "@/lib/site";
 import "./globals.css";
 
@@ -79,6 +80,7 @@ export default function RootLayout({
         <JsonLd data={organizationJsonLd} />
         <Shell>{children}</Shell>
         <MetaPixel />
+        <TestModeBanner />
         {/* Mesure réelle des Core Web Vitals une fois déployé sur Vercel
             — n'a aucun effet en dehors de cette plateforme. */}
         <SpeedInsights />

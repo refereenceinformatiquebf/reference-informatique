@@ -1,5 +1,11 @@
 import "server-only";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { getVerifiedAdmin } from "@/lib/auth/dal";
+import {
+  TEST_COUNTRY_COOKIE,
+  TEST_COUNTRY_ON,
+  effectiveCountry,
+} from "@/lib/auth/test-country";
 import { SITE } from "@/lib/site";
 import type { CountryCode } from "@/lib/catalog/types";
 
@@ -8,8 +14,11 @@ import type { CountryCode } from "@/lib/catalog/types";
  *
  * Sur Vercel, l'en-tête `x-vercel-ip-country` est posé par la plateforme
  * elle-même (un client ne peut pas le falsifier). Hors Vercel, on accepte
- * l'en-tête de Cloudflare. C'est la seule source de vérité : jamais un
- * paramètre d'URL ni un cookie, trivialement modifiables.
+ * l'en-tête de Cloudflare. C'est la seule source de vérité pour un visiteur :
+ * jamais un paramètre d'URL ni un cookie, trivialement modifiables.
+ *
+ * Seule exception : le « mode test » du propriétaire (lib/auth/test-country.ts),
+ * honoré uniquement avec une session d'administrateur vérifiée.
  *
  * Règle de sécurité (« échec fermé ») : si le pays est inconnu en production,
  * on renvoie `null` et le visiteur est traité comme étranger — il ne voit
@@ -20,7 +29,7 @@ import type { CountryCode } from "@/lib/catalog/types";
  * visiteur étranger). Un en-tête `x-vercel-ip-country` explicite reste
  * prioritaire, ce qui permet de tester avec curl.
  */
-export async function getVisitorCountry(): Promise<CountryCode | null> {
+async function realVisitorCountry(): Promise<CountryCode | null> {
   const h = await headers();
   const raw = h.get("x-vercel-ip-country") ?? h.get("cf-ipcountry");
 
@@ -35,6 +44,27 @@ export async function getVisitorCountry(): Promise<CountryCode | null> {
   }
 
   return null;
+}
+
+/**
+ * Pays vu par le site, et mode test du propriétaire (lib/auth/test-country.ts). La session n'est
+ * interrogée que si le cookie du mode test est présent : les visiteurs ordinaires ne paient rien de plus.
+ */
+async function resolveVisitor() {
+  const real = await realVisitorCountry();
+  const cookie = (await cookies()).get(TEST_COUNTRY_COOKIE)?.value;
+  const adminVerified =
+    cookie === TEST_COUNTRY_ON ? (await getVerifiedAdmin()) !== null : false;
+  return effectiveCountry({ real, cookie, adminVerified });
+}
+
+export async function getVisitorCountry(): Promise<CountryCode | null> {
+  return (await resolveVisitor()).country;
+}
+
+/** Vrai quand le propriétaire (administrateur vérifié) a activé le mode test : il est vu comme au Burkina. */
+export async function isOwnerTestMode(): Promise<boolean> {
+  return (await resolveVisitor()).testMode;
 }
 
 /** Vrai pour un visiteur du Burkina Faso. */

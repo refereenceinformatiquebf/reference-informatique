@@ -8,6 +8,7 @@ import {
   IconCommande,
   IconDevis,
   IconEtoile,
+  IconGlobe,
   IconEclair,
   IconGroupe,
   IconJournal,
@@ -53,6 +54,7 @@ const ICONS: Record<AdminIconKey, (props: IconProps) => React.ReactElement> = {
   clientsWhatsapp: IconGroupe,
   commission: IconPortefeuille,
   disponibilite: IconCalendrier,
+  modeTest: IconGlobe,
 };
 
 export function AdminIcon({

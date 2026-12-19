@@ -8,8 +8,10 @@ import type { Faq, Product } from "./types";
  * et nos recommandations dans « Mon espace ».
  *
  * Elles ne sont proposées qu'au Burkina Faso (livraison physique, support
- * local) : `restrictedTo: ["BF"]`. Hors Burkina, ni la liste, ni les fiches,
- * ni le sitemap ne les montrent (voir lib/catalog/index.ts et lib/geo.ts).
+ * local) : `restrictedTo: ["BF"]`. Hors Burkina, ni la liste de la boutique ni le
+ * sitemap ne les montrent, et on ne peut pas les commander ; mais leur fiche
+ * s'ouvre par un lien direct, sans bouton de commande (voir lib/catalog/index.ts
+ * et lib/geo.ts).
  *
  * Sources : les données réelles de l'ancien site (table `produits`, contenus,
  * FAQ, témoignages) — reformulées, jamais enrichies de chiffres inventés.

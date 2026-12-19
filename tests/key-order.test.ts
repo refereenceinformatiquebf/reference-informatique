@@ -492,7 +492,7 @@ describe("l'action serveur (lecture du code)", () => {
   it("prévient l'équipe avec le jour voulu, sans bloquer le client", () => {
     assert.match(body, /runAfterResponse\(/);
     assert.match(body, /event: "created"/);
-    assert.match(body, /note: orderNote\(input\)/);
+    assert.match(body, /note: orderNote\(input, testMode\)/);
   });
 });
 

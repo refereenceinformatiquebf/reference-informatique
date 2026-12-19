@@ -20,8 +20,12 @@ import { ProductCard } from "@/components/shop/product-card";
 import { ProductCover } from "@/components/shop/product-cover";
 import { IconBouclier, IconWhatsapp } from "@/components/icons";
 import { formatPrice } from "@/lib/format";
-import { PRODUCT_KINDS, discountPercent } from "@/lib/catalog";
-import { getRelatedProducts, getVisibleProduct } from "@/lib/catalog/live";
+import {
+  PRODUCT_KINDS,
+  discountPercent,
+  isProductAvailable,
+} from "@/lib/catalog";
+import { getProduct, getRelatedProducts } from "@/lib/catalog/live";
 import { ROOT_PATH_PRODUCT_SLUGS, productPath } from "@/lib/catalog/paths";
 import { getVisitorCountry } from "@/lib/geo";
 import { getTestimonialForProduct } from "@/lib/testimonials";
@@ -33,7 +37,7 @@ export async function generateMetadata({
 }: PageProps<"/boutique/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const country = await getVisitorCountry();
-  const product = await getVisibleProduct(slug, country);
+  const product = await getProduct(slug);
   if (!product) {
     return {
       title: "Page introuvable",
@@ -44,6 +48,10 @@ export async function generateMetadata({
     title: product.seo.title,
     description: product.seo.description,
     alternates: { canonical: productPath(product.slug) },
+    // Une offre réservée à un autre pays reste lisible par son lien, mais n'est pas indexée.
+    ...(isProductAvailable(product, country)
+      ? {}
+      : { robots: { index: false, follow: false } }),
     openGraph: {
       title: product.seo.title,
       description: product.seo.description,
@@ -71,10 +79,11 @@ export default async function ProductPage({
   // Fiche à adresse courte : /boutique/<slug> n'en est plus que l'ancien chemin.
   if (ROOT_PATH_PRODUCT_SLUGS.has(slug)) permanentRedirect(productPath(slug));
   const country = await getVisitorCountry();
-  // Un produit réservé à un autre pays est INVISIBLE : 404, comme s'il
-  // n'existait pas. On ne révèle ni son existence ni son contenu.
-  const product = await getVisibleProduct(slug, country);
+  // Un produit réservé à un autre pays n'est ni listé ni vendu à ce visiteur, mais sa fiche
+  // s'ouvre par un lien direct (publicité, WhatsApp) : sans bouton de commande.
+  const product = await getProduct(slug);
   if (!product) notFound();
+  const canOrder = isProductAvailable(product, country);
 
   const kind = PRODUCT_KINDS[product.kind];
   const percent = discountPercent(product);
@@ -200,10 +209,24 @@ export default async function ProductPage({
                   </p>
                 ) : null}
 
+                {canOrder ? null : (
+                  <div className="border-line bg-paper-raised mt-5 rounded-lg border p-4">
+                    <p className="font-display text-ink text-[1.125rem] leading-snug">
+                      Cette offre est réservée au Burkina Faso
+                    </p>
+                    <p className="text-ink-soft mt-1.5 text-sm leading-relaxed">
+                      Elle est livrée uniquement au Burkina Faso, et la commande
+                      n&apos;est proposée qu&apos;aux visiteurs qui s&apos;y
+                      trouvent. Une question ? Écrivez-nous sur WhatsApp.
+                    </p>
+                  </div>
+                )}
                 <div className="mt-5 flex flex-col gap-3">
-                  <Button asChild size="lg" className="w-full">
-                    <Link href={orderHref}>Commander maintenant</Link>
-                  </Button>
+                  {canOrder ? (
+                    <Button asChild size="lg" className="w-full">
+                      <Link href={orderHref}>Commander maintenant</Link>
+                    </Button>
+                  ) : null}
                   <Button asChild variant="outline" className="w-full">
                     <a
                       href={whatsappLink(
@@ -218,11 +241,13 @@ export default async function ProductPage({
                   </Button>
                 </div>
 
-                <p className="text-ink-faint mt-4 flex items-start gap-2 text-xs leading-relaxed">
-                  <IconBouclier size={16} className="mt-px shrink-0" />
-                  Paiement sécurisé par carte bancaire ou Mobile Money. Nous ne
-                  voyons jamais vos codes.
-                </p>
+                {canOrder ? (
+                  <p className="text-ink-faint mt-4 flex items-start gap-2 text-xs leading-relaxed">
+                    <IconBouclier size={16} className="mt-px shrink-0" />
+                    Paiement sécurisé par carte bancaire ou Mobile Money. Nous
+                    ne voyons jamais vos codes.
+                  </p>
+                ) : null}
               </div>
             </div>
           </div>
@@ -404,19 +429,21 @@ export default async function ProductPage({
       ) : null}
 
       {/* ======================= Barre d'achat mobile ======================= */}
-      <div className="border-line bg-paper/95 fixed inset-x-0 bottom-0 z-40 border-t p-3 backdrop-blur lg:hidden">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-ink-soft truncate text-xs">{product.name}</p>
-            <p className="font-display text-ink tabular text-[1.375rem] leading-tight">
-              {formatPrice(product.price)}
-            </p>
+      {canOrder ? (
+        <div className="border-line bg-paper/95 fixed inset-x-0 bottom-0 z-40 border-t p-3 backdrop-blur lg:hidden">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-ink-soft truncate text-xs">{product.name}</p>
+              <p className="font-display text-ink tabular text-[1.375rem] leading-tight">
+                {formatPrice(product.price)}
+              </p>
+            </div>
+            <Button asChild size="lg" className="shrink-0">
+              <Link href={orderHref}>Commander</Link>
+            </Button>
           </div>
-          <Button asChild size="lg" className="shrink-0">
-            <Link href={orderHref}>Commander</Link>
-          </Button>
         </div>
-      </div>
+      ) : null}
     </div>
   );
 }

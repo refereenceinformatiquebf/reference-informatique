@@ -24,6 +24,7 @@ import { Icon } from "@/components/icons/icon-by-key";
 import { whatsappLinkForDelivery } from "@/lib/support";
 import { fr } from "@/lib/typography";
 import { isOuagadougou } from "@/lib/key-order/city";
+import { isTestOrderNote } from "@/lib/key-order/rules";
 
 export const metadata: Metadata = {
   title: "Votre commande",
@@ -154,7 +155,7 @@ export default async function CommandeRetourPage({
   return (
     <Container className="max-w-lg py-20 text-center sm:py-28">
       {pendingOnline ? <AutoRefresh /> : null}
-      {justPaid ? (
+      {justPaid && !isTestOrderNote(order.internalNote) ? (
         <MetaEvent
           name="Purchase"
           params={{

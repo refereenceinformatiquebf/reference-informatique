@@ -1,11 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { getCurrentProfile } from "@/lib/auth/dal";
 import { phoneRequired } from "@/lib/checkout/rules";
-import { PRODUCT_KINDS } from "@/lib/catalog";
-import { getVisibleProduct } from "@/lib/catalog/live";
+import { PRODUCT_KINDS, isProductAvailable } from "@/lib/catalog";
+import { getProduct } from "@/lib/catalog/live";
 import { productPath } from "@/lib/catalog/paths";
 import { getVisitorCountry } from "@/lib/geo";
 import { formatPrice } from "@/lib/format";
@@ -42,11 +42,13 @@ export default async function CommandePage({
   // remplies, les autres commandent avec leur nom, leur email et leur téléphone.
   const profile = await getCurrentProfile();
 
-  // Même règle que la fiche produit : un produit réservé à un autre pays
-  // n'existe pas pour ce visiteur.
+  // Un produit réservé à un autre pays ne se commande pas depuis ce pays : on renvoie le
+  // visiteur vers la fiche, qui l'explique, au lieu d'une page introuvable.
   const country = await getVisitorCountry();
-  const product = await getVisibleProduct(slug, country);
+  const product = await getProduct(slug);
   if (!product) notFound();
+  if (!isProductAvailable(product, country))
+    redirect(productPath(product.slug));
 
   const buyer = profile
     ? {

@@ -5,7 +5,7 @@ import { cookies, headers } from "next/headers";
 import { isProductAvailable } from "@/lib/catalog";
 import { getProduct } from "@/lib/catalog/live";
 import { ensureProductRow } from "@/lib/catalog/db-sync";
-import { getVisitorCountry } from "@/lib/geo";
+import { getVisitorCountry, isOwnerTestMode } from "@/lib/geo";
 import { prisma } from "@/lib/prisma/client";
 import { enforceRateLimit, RateLimitError } from "@/lib/rate-limit";
 import { isHoneypotFilled } from "@/lib/honeypot";
@@ -100,6 +100,8 @@ export async function submitKeyOrderAction(
   try {
     const product = await getProduct(KEY_SLUG);
     const country = await getVisitorCountry();
+    // Le propriétaire qui essaie le parcours depuis l'étranger (mode test) : commande marquée, rien envoyé à Meta.
+    const testMode = await isOwnerTestMode();
     if (!product || !isProductAvailable(product, country)) {
       return { error: NOT_AVAILABLE };
     }
@@ -119,6 +121,7 @@ export async function submitKeyOrderAction(
       unitPrice: product.price,
       input,
       signals,
+      test: testMode,
     });
 
     // L'équipe est prévenue tout de suite, quel que soit le mode de paiement (le client, lui,
@@ -142,16 +145,18 @@ export async function submitKeyOrderAction(
             address: input.address,
             phone,
           },
-          note: orderNote(input),
+          note: orderNote(input, testMode),
         }),
-        sendMetaInitiateCheckoutEvent({
-          eventId: `${saved.orderId}-initiate`,
-          value: saved.amount,
-          contentIds: [product.slug],
-          email,
-          phone,
-          ...signals,
-        }),
+        testMode
+          ? Promise.resolve()
+          : sendMetaInitiateCheckoutEvent({
+              eventId: `${saved.orderId}-initiate`,
+              value: saved.amount,
+              contentIds: [product.slug],
+              email,
+              phone,
+              ...signals,
+            }),
       ]);
     });
 
