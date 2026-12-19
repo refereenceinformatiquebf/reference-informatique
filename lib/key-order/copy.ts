@@ -84,6 +84,8 @@ export const MODULES = {
 
 /** Le module que les clients regardent en premier : mis en avant au-dessus de la liste. */
 export const EXCEL = {
+  /** Images de la page : fournies par le propriétaire (19 décembre 2026). */
+  banner: "/produits/cles/formations/excel-banniere.webp",
   eyebrow: "Excel avancé",
   title: "Sur Excel, vous n'allez plus tâtonner",
   lead: "Avec cette formation, vous êtes à l'aise pour le faire vous-même, et de façon professionnelle.",
@@ -133,22 +135,46 @@ export const MODULE_OUTCOMES: Record<string, string> = {
     "Vous montez vous-même des vidéos qui retiennent l'attention, pour votre activité, vos réseaux ou vos clients.",
 };
 
-/** Pastille de chaque module : lettre(s) et couleur (reconnaissables d'un coup d'œil). */
+/** Pastille de chaque module : son logo quand il y en a un, sinon lettre(s) sur couleur. */
 export const MODULE_TILES: Record<
   string,
-  { glyph: string; background: string; color?: string }
+  { glyph: string; background: string; image?: string }
 > = {
-  "Excel simple": { glyph: "X", background: "#107C41" },
-  "Excel avancé": { glyph: "X+", background: "#0B5A2E" },
-  "Word de A à Z": { glyph: "W", background: "#185ABD" },
-  "PowerPoint de A à Z": { glyph: "P", background: "#C43E1C" },
-  "Intelligence artificielle": { glyph: "IA", background: "#0B1F3A" },
+  "Excel simple": {
+    glyph: "X",
+    background: "#107C41",
+    image: "/produits/cles/formations/excel-simple.webp",
+  },
+  "Excel avancé": {
+    glyph: "X+",
+    background: "#0B5A2E",
+    image: "/produits/cles/formations/excel-avance.webp",
+  },
+  "Word de A à Z": {
+    glyph: "W",
+    background: "#185ABD",
+    image: "/produits/cles/formations/word.webp",
+  },
+  "PowerPoint de A à Z": {
+    glyph: "P",
+    background: "#C43E1C",
+    image: "/produits/cles/formations/powerpoint.webp",
+  },
+  "Intelligence artificielle": {
+    glyph: "IA",
+    background: "#0B1F3A",
+    image: "/produits/cles/formations/ia.webp",
+  },
   ChatGPT: { glyph: "GPT", background: "#10A37F" },
   "Marketing digital et business en ligne": {
     glyph: "€",
     background: "#B45309",
   },
-  Anglais: { glyph: "EN", background: "#012169" },
+  Anglais: {
+    glyph: "EN",
+    background: "#012169",
+    image: "/produits/cles/formations/anglais.webp",
+  },
   "100 meilleurs livres PDF pour entreprendre": {
     glyph: "PDF",
     background: "#1565C0",

@@ -821,6 +821,16 @@ describe("les textes", () => {
     }
   });
 
+  it("les images des formations existent et restent légères (connexions lentes)", () => {
+    const logos = Object.values(COPY.MODULE_TILES).flatMap((tile) =>
+      tile.image ? [tile.image] : [],
+    );
+    assert.equal(logos.length, 6);
+    for (const src of [...logos, COPY.EXCEL.banner]) {
+      assert.ok(fs.statSync(`public${src}`).size < 30_000, src);
+    }
+  });
+
   it("les chiffres du propriétaire : plus de 1 700 clients, 100 livres, aucune mention du téléphone", () => {
     assert.equal(COPY.CLIENTS_CLAIM, "1 700+");
     assert.ok(

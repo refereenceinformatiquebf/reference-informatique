@@ -306,18 +306,27 @@ export default async function KeyLandingPage() {
 
           {/* Excel avancé : le module que les clients regardent en premier. */}
           <div className="bg-brand-900 mt-10 overflow-hidden rounded-2xl p-6 text-white sm:p-8">
-            <div className="flex items-center gap-4">
-              <ModuleTile name="Excel avancé" />
-              <p className="text-sm font-semibold tracking-wide text-white/75 uppercase">
-                {fr(EXCEL.eyebrow)}
-              </p>
+            <div className="flex flex-col gap-5 md:flex-row-reverse md:items-center md:justify-between md:gap-8">
+              <Image
+                src={EXCEL.banner}
+                alt="Excel"
+                width={640}
+                height={338}
+                unoptimized
+                className="h-auto w-full rounded-xl md:w-72 md:shrink-0"
+              />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold tracking-wide text-white/75 uppercase">
+                  {fr(EXCEL.eyebrow)}
+                </p>
+                <h3 className="mt-3 text-[1.5rem] leading-tight text-white sm:text-[1.875rem]">
+                  {fr(EXCEL.title)}
+                </h3>
+                <p className="mt-2 max-w-2xl leading-[1.7] text-white/80">
+                  {fr(EXCEL.lead)}
+                </p>
+              </div>
             </div>
-            <h3 className="mt-4 text-[1.5rem] leading-tight text-white sm:text-[1.875rem]">
-              {fr(EXCEL.title)}
-            </h3>
-            <p className="mt-2 max-w-2xl leading-[1.7] text-white/80">
-              {fr(EXCEL.lead)}
-            </p>
             <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
               {EXCEL.gains.map((gain) => (
                 <li
