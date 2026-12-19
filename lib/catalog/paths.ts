@@ -9,12 +9,15 @@
  * Toute construction d'un lien vers une fiche passe par `productPath` : ne
  * jamais écrire `/boutique/${slug}` à la main.
  */
+import { KEY_SLUG } from "@/lib/key-order/path";
+
 const PACK_ACTIVATION_SLUG = "pack-activation-windows11et10-et-office365-a-vie";
 const PACK_MAC_SLUG = "pack-activation-office-2024-mac-a-vie";
 
 export const ROOT_PATH_PRODUCT_SLUGS: ReadonlySet<string> = new Set([
   PACK_ACTIVATION_SLUG,
   PACK_MAC_SLUG,
+  KEY_SLUG,
 ]);
 
 /**

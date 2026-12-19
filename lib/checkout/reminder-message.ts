@@ -1,6 +1,7 @@
 import { productPath } from "@/lib/catalog/paths";
 import type { DeliveryMode } from "@/lib/catalog/types";
 import { SITE } from "@/lib/site";
+import { isPlaceholderEmail } from "./placeholder-email";
 
 /**
  * Message de relance d'une commande dont le paiement n'est pas finalisé, écrit
@@ -143,7 +144,9 @@ export function reminderMessageForOrder(
     productName: order.product?.name ?? order.service?.name ?? "votre commande",
     quantity: order.quantity,
     productUrl: order.product ? productPageUrl(order.product.slug) : null,
-    clientEmail: context.email ?? order.profile.email,
+    clientEmail: isPlaceholderEmail(order.profile.email)
+      ? null
+      : (context.email ?? order.profile.email),
     payUrl:
       payable && order.product ? paymentPageUrl(order.product.slug) : null,
     delivery: context.delivery,

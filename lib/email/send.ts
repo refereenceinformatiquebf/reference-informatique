@@ -46,6 +46,7 @@ import {
   type PendingOrderDigestRow,
 } from "./templates/pending-orders-digest";
 import { AssistantAbsenceEmail } from "./templates/assistant-absence";
+import { isPlaceholderEmail } from "@/lib/checkout/placeholder-email";
 import { noticeCopy } from "@/lib/availability/notice-copy";
 import type { OwnerNotice } from "@/lib/availability/report-flow";
 import { untilLabel } from "@/lib/availability/rules";
@@ -123,7 +124,22 @@ async function sendEmail(params: {
   /** Pièces jointes (attestation, reçu en PDF). */
   attachments?: { filename: string; content: Buffer }[];
 }) {
-  const recipients = Array.isArray(params.to) ? params.to : [params.to];
+  const requested = Array.isArray(params.to) ? params.to : [params.to];
+  // Un client qui a commandé sans e-mail a une adresse « technique » : on ne lui écrit JAMAIS
+  // (voir lib/checkout/placeholder-email.ts). Si personne d'autre ne reçoit ce message, on le note.
+  const recipients = requested.filter(
+    (recipient) => !isPlaceholderEmail(recipient.email),
+  );
+  if (recipients.length === 0) {
+    await writeLog({
+      to: requested,
+      subject: params.subject,
+      template: params.template,
+      status: "SKIPPED",
+      relatedOrderId: params.relatedOrderId,
+    });
+    return;
+  }
   const html = await render(params.react);
   const provider = activeEmailProvider();
 

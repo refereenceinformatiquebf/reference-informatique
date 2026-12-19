@@ -130,8 +130,11 @@ describe("intégrité du catalogue", () => {
   it("le plan du site publie l'adresse courte, jamais /boutique/<slug> pour ces produits", async () => {
     const urls = (await sitemap()).map((entry) => entry.url);
     for (const slug of ROOT_PATH_PRODUCT_SLUGS) {
-      assert.ok(
+      // Un produit réservé à un pays (la clé, Burkina Faso) n'est jamais dans le plan du site.
+      const restricted = Boolean(findProduct(slug)?.restrictedTo);
+      assert.equal(
         urls.some((u) => u.endsWith(`/${slug}`)),
+        !restricted,
         slug,
       );
       assert.ok(!urls.some((u) => u.endsWith(`/boutique/${slug}`)), slug);

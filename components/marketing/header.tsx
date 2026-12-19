@@ -8,6 +8,7 @@ import { NAV_LINKS } from "./nav-links";
 import {
   IconCadenas,
   IconCroix,
+  IconLivraison,
   IconMenu,
   IconUtilisateur,
 } from "@/components/icons";
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { useCurrentProfile } from "./use-current-profile";
 import { Brand } from "./logo";
 import { isFocusPath } from "@/lib/focus";
+import { KEY_PATH } from "@/lib/key-order/path";
 
 /**
  * Sur les pages sans distraction (lib/focus.ts : pages de vente, formulaire de
@@ -28,6 +30,9 @@ export function Header() {
 }
 
 function LockedHeader() {
+  const pathname = usePathname();
+  // La page de la clé ne propose pas de paiement en ligne sécurisé en premier : on y rappelle la livraison.
+  const keyPage = pathname === KEY_PATH || pathname.startsWith(`${KEY_PATH}/`);
   return (
     <header className="border-line bg-paper border-b">
       <div className="mx-auto flex h-[4.25rem] max-w-6xl items-center justify-between gap-4 px-4">
@@ -39,9 +44,21 @@ function LockedHeader() {
           <Brand size={40} />
         </span>
         <p className="text-ink-soft flex shrink-0 items-center gap-2 text-[0.8125rem] font-medium whitespace-nowrap">
-          <IconCadenas size={16} className="text-brand-text" />
-          <span className="sm:hidden">Sécurisé</span>
-          <span className="hidden sm:inline">Paiement sécurisé</span>
+          {keyPage ? (
+            <>
+              <IconLivraison size={16} className="text-brand-text" />
+              <span className="sm:hidden">Livraison gratuite</span>
+              <span className="hidden sm:inline">
+                Livraison gratuite au Burkina Faso
+              </span>
+            </>
+          ) : (
+            <>
+              <IconCadenas size={16} className="text-brand-text" />
+              <span className="sm:hidden">Sécurisé</span>
+              <span className="hidden sm:inline">Paiement sécurisé</span>
+            </>
+          )}
         </p>
       </div>
     </header>

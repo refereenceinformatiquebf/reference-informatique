@@ -20,6 +20,8 @@ export type OrderAlertProps = {
   channel: "BOUTIQUE" | "WHATSAPP";
   /** Présent pour une clé USB à livrer. */
   shipping?: { city: string; address: string; phone: string } | null;
+  /** Précision utile à l'équipe (par exemple le jour de livraison voulu par le client). */
+  note?: string;
   adminUrl: string;
 };
 
@@ -34,6 +36,7 @@ export function NewOrderAdminEmail({
   quantity = 1,
   channel,
   shipping,
+  note,
   adminUrl,
 }: OrderAlertProps) {
   const toDeliver = event === "paid" && Boolean(shipping);
@@ -69,6 +72,11 @@ export function NewOrderAdminEmail({
           {shipping.address}
           <br />
           Téléphone de livraison : {shipping.phone}
+        </Text>
+      ) : null}
+      {note ? (
+        <Text style={emailTextStyle}>
+          <strong style={emailStrongStyle}>{note}</strong>
         </Text>
       ) : null}
       <Button href={adminUrl} style={emailButtonStyle}>

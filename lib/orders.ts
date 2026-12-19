@@ -30,6 +30,7 @@ import { audit } from "@/lib/admin/audit";
 import { trackingUrlFor } from "@/lib/checkout/access";
 import { sendMetaPurchaseEvent } from "@/lib/meta-capi";
 import { SITE } from "@/lib/site";
+import { isPlaceholderEmail } from "@/lib/checkout/placeholder-email";
 
 /* ----------------------------- Historique ----------------------------- */
 
@@ -72,7 +73,9 @@ export async function getClientEmail(profile: {
     const { data } = await createAdminClient().auth.admin.getUserById(
       profile.id,
     );
-    return data.user?.email ?? null;
+    // Un client sans e-mail a une adresse technique : pour tout le site, il n'a « pas d'adresse ».
+    const email = data.user?.email ?? null;
+    return isPlaceholderEmail(email) ? null : email;
   } catch (error) {
     console.error("[orders] email du client introuvable :", error);
     return null;
