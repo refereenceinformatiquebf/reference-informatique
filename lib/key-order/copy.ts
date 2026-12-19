@@ -179,8 +179,16 @@ export const MODULE_TILES: Record<
     glyph: "PDF",
     background: "#1565C0",
   },
-  "Infographie et design avec Canva": { glyph: "Ca", background: "#00849C" },
-  "Montage vidéo avec CapCut": { glyph: "CC", background: "#111827" },
+  "Infographie et design avec Canva": {
+    glyph: "Ca",
+    background: "#00849C",
+    image: "/produits/cles/formations/canva.webp",
+  },
+  "Montage vidéo avec CapCut": {
+    glyph: "CC",
+    background: "#111827",
+    image: "/produits/cles/formations/capcut.webp",
+  },
 };
 
 export const WHY = {

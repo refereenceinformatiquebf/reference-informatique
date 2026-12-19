@@ -825,7 +825,7 @@ describe("les textes", () => {
     const logos = Object.values(COPY.MODULE_TILES).flatMap((tile) =>
       tile.image ? [tile.image] : [],
     );
-    assert.equal(logos.length, 6);
+    assert.equal(logos.length, 8);
     for (const src of [...logos, COPY.EXCEL.banner]) {
       assert.ok(fs.statSync(`public${src}`).size < 30_000, src);
     }
