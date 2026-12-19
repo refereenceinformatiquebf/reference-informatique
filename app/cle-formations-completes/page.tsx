@@ -8,6 +8,7 @@ import { Container, Eyebrow, IconChip } from "@/components/ui/section";
 import { JsonLd } from "@/components/json-ld";
 import { Check } from "@/components/key/check";
 import { keyTypeClass } from "@/components/key/fonts";
+import { KeyReviews } from "@/components/key/reviews";
 import { ModuleTile } from "@/components/key/module-tile";
 import { StepsGrid } from "@/components/shop/steps-grid";
 import { StickyBuyBar } from "@/components/shop/sticky-buy-bar";
@@ -35,6 +36,7 @@ import {
   STEPS,
   WHY,
 } from "@/lib/key-order/copy";
+import { REVIEWS_COPY, SHIPMENTS } from "@/lib/key-order/reviews";
 import {
   KEY_ORDER_PATH,
   KEY_PATH,
@@ -406,7 +408,7 @@ export default async function KeyLandingPage() {
         </Container>
       </section>
 
-      {/* ======================= Colis + témoignage ======================= */}
+      {/* ======================= Colis + à savoir ======================= */}
       <section className="bg-paper-raised py-12 sm:py-16">
         <Container>
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-12">
@@ -428,19 +430,6 @@ export default async function KeyLandingPage() {
             </div>
 
             <div className="flex flex-col gap-6">
-              {product.testimonial ? (
-                <figure className="border-line bg-paper rounded-2xl border p-6 sm:p-8">
-                  <blockquote className="font-display text-ink text-[1.375rem] leading-snug">
-                    «&nbsp;{fr(product.testimonial.quote)}&nbsp;»
-                  </blockquote>
-                  <figcaption className="text-ink-soft mt-4 text-sm">
-                    {product.testimonial.author}
-                    {product.testimonial.city
-                      ? `, ${product.testimonial.city}`
-                      : ""}
-                  </figcaption>
-                </figure>
-              ) : null}
               <div className="border-line bg-paper rounded-2xl border p-6 sm:p-8">
                 <h3 className="text-ink text-[1.125rem]">{fr(KNOW.title)}</h3>
                 <ul className="mt-4 flex flex-col gap-3">
@@ -461,6 +450,46 @@ export default async function KeyLandingPage() {
           </div>
         </Container>
       </section>
+
+      {/* ============================== Avis ============================== */}
+      <KeyReviews className="bg-paper">
+        <Container className="text-center">
+          <Button
+            asChild
+            size="lg"
+            className="font-display mt-6 min-h-14 w-full text-base sm:w-auto"
+            id="avis-cta"
+          >
+            <a href={KEY_ORDER_PATH}>
+              {fr(HERO.cta)}
+              <IconFleche size={18} />
+            </a>
+          </Button>
+
+          <h3 className="text-ink mt-10 text-[1.125rem]">
+            {fr(REVIEWS_COPY.shippingTitle)}
+          </h3>
+          <ul className="mx-auto mt-4 grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2">
+            {SHIPMENTS.map((shipment) => (
+              <li key={shipment.town}>
+                <figure className="border-line bg-paper-raised rounded-xl border p-3">
+                  <Image
+                    src={shipment.image}
+                    alt={`Reçu d'expédition STAF n° ${shipment.receipt}`}
+                    width={382}
+                    height={shipment.height}
+                    unoptimized
+                    className="aspect-[5/2] w-full rounded-lg object-cover object-bottom"
+                  />
+                  <figcaption className="text-ink mt-2 text-sm font-semibold">
+                    {fr(`${REVIEWS_COPY.shipping} ${shipment.town}`)}
+                  </figcaption>
+                </figure>
+              </li>
+            ))}
+          </ul>
+        </Container>
+      </KeyReviews>
 
       {/* ============================== Étapes ============================== */}
       <section className="bg-paper py-12 sm:py-16">
@@ -544,7 +573,7 @@ export default async function KeyLandingPage() {
           label="Commander"
           name={product.name}
           price={price}
-          hideWhileVisible={["hero-cta", "excel-cta", "commander"]}
+          hideWhileVisible={["hero-cta", "excel-cta", "avis-cta", "commander"]}
         />
       </div>
     </div>

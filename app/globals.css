@@ -410,6 +410,33 @@
   }
 }
 
+/* ---------- Page de la clé : les avis défilent, arrêtés au survol ou au toucher ---------- */
+@keyframes key-reviews {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.key-reviews {
+  overflow: hidden;
+}
+.key-reviews > div {
+  display: flex;
+  width: max-content;
+  animation: key-reviews 60s linear infinite;
+}
+.key-reviews:hover > div,
+.key-reviews:active > div {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .key-reviews {
+    overflow-x: auto;
+  }
+  .key-reviews > div {
+    animation: none;
+  }
+}
+
 /* ---------- Page de vente du pack : typographie dédiée ----------
    Titres en Plus Jakarta Sans (nette, chaleureuse, faite pour vendre), texte
    en Inter (la plus lisible sur un petit écran). Les deux polices sont

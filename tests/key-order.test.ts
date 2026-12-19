@@ -28,6 +28,7 @@ import {
   stationLine,
 } from "../lib/key-order/delivery";
 import * as COPY from "../lib/key-order/copy";
+import { REVIEWS, SHIPMENTS } from "../lib/key-order/reviews";
 import {
   BF_CITIES,
   KEY_ORDER_PATH,
@@ -681,8 +682,8 @@ describe("la page", () => {
     const page = read("app/cle-formations-completes/page.tsx");
     assert.doesNotMatch(page, /<KeyOrderForm/);
     assert.doesNotMatch(page, /href="#commander"/);
-    // Trois boutons et la barre collée : chargement complet (la position y est alors autorisée).
-    assert.equal(page.match(/<a href=\{KEY_ORDER_PATH\}>/g)?.length, 3);
+    // Quatre boutons et la barre collée : chargement complet (la position y est alors autorisée).
+    assert.equal(page.match(/<a href=\{KEY_ORDER_PATH\}>/g)?.length, 4);
     assert.match(page, /href=\{KEY_ORDER_PATH\}\s+reload/);
     assert.match(page, /id="commander"/);
 
@@ -933,5 +934,40 @@ describe("les textes", () => {
     assert.equal(key.delivery, "cle-physique");
     assert.equal(key.price, 12000);
     assert.equal(key.compareAtPrice, 25000);
+  });
+});
+
+describe("avis des clients de la clé", () => {
+  it("vrais commentaires : noms abrégés, aucun numéro, aucune promesse retirée de la page", () => {
+    assert.ok(REVIEWS.length >= 10);
+    assert.equal(
+      new Set(REVIEWS.map((review) => review.name)).size,
+      REVIEWS.length,
+    );
+    for (const review of REVIEWS) {
+      assert.match(review.name, /^\p{Lu}[\p{L}'-]+ \p{Lu}\.$/u, review.name);
+      assert.doesNotMatch(
+        review.text,
+        /\d{6,}|attestation|\bHD\b/i,
+        review.name,
+      );
+    }
+  });
+
+  it("affichés sur la page de vente et sous le formulaire", () => {
+    assert.match(read("app/cle-formations-completes/page.tsx"), /<KeyReviews/);
+    assert.match(
+      read("app/cle-formations-completes/commander/page.tsx"),
+      /<KeyReviews/,
+    );
+  });
+
+  it("les deux reçus d'expédition existent et restent légers", () => {
+    for (const shipment of SHIPMENTS) {
+      assert.ok(
+        fs.statSync(`public${shipment.image}`).size < 30_000,
+        shipment.image,
+      );
+    }
   });
 });

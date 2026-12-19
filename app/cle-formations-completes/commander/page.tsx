@@ -7,6 +7,7 @@ import { IconWhatsapp } from "@/components/icons";
 import { Check } from "@/components/key/check";
 import { keyTypeClass } from "@/components/key/fonts";
 import { KeyOrderForm } from "@/components/key/key-order-form";
+import { KeyReviews } from "@/components/key/reviews";
 import { getProduct } from "@/lib/catalog/live";
 import { formatPrice } from "@/lib/format";
 import { whatsappLink } from "@/lib/site";
@@ -126,6 +127,9 @@ export default async function KeyOrderPage() {
           </div>
         </div>
       </Container>
+
+      {/* Sous le formulaire, ce que disent ceux qui ont déjà la clé. */}
+      <KeyReviews className="border-line border-t" />
     </div>
   );
 }
