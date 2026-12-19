@@ -32,26 +32,6 @@ export const PHONE_DIAL_CODES: Partial<Record<AfricanCountry, string>> = {
   Mauritanie: "+222",
 };
 
-/** Codes ISO des pays du sélecteur, pour présélectionner l'indicatif d'après le pays du visiteur. */
-const ISO_COUNTRIES: Record<string, AfricanCountry> = {
-  BF: "Burkina Faso",
-  CI: "Côte d'Ivoire",
-  SN: "Sénégal",
-  ML: "Mali",
-  NE: "Niger",
-  TG: "Togo",
-  BJ: "Bénin",
-  CM: "Cameroun",
-  GN: "Guinée",
-  MR: "Mauritanie",
-};
-
-/** Indicatif à présélectionner : celui du pays du visiteur, « Autre » hors de la liste, le Burkina Faso si inconnu. */
-export function dialCountryFor(iso: string | null | undefined): AfricanCountry {
-  if (!iso) return "Burkina Faso";
-  return ISO_COUNTRIES[iso.toUpperCase()] ?? "Autre";
-}
-
 /**
  * Longueur maximale d'un numéro local (sans indicatif) en Afrique francophone :
  * 8 chiffres (Burkina, Mali, Niger, Togo), 9 (Sénégal, Cameroun, Guinée),

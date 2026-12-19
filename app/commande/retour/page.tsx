@@ -24,7 +24,6 @@ import { Icon } from "@/components/icons/icon-by-key";
 import { whatsappLinkForDelivery } from "@/lib/support";
 import { fr } from "@/lib/typography";
 import { isOuagadougou } from "@/lib/key-order/city";
-import { recipientFromNote } from "@/lib/key-order/rules";
 
 export const metadata: Metadata = {
   title: "Votre commande",
@@ -134,16 +133,10 @@ export default async function CommandeRetourPage({
       delivery === "cle-physique" &&
       !!order.shippingCity &&
       !isOuagadougou(order.shippingCity);
-    // Clé commandée pour un proche : c'est à lui qu'elle est remise.
-    const forRelative =
-      delivery === "cle-physique" &&
-      recipientFromNote(order.internalNote) !== null;
     const base = `${productName} : ${
-      forRelative
-        ? "La clé sera remise à votre proche, au Burkina Faso, sans frais de livraison. Nous vous tenons au courant sur WhatsApp."
-        : shipped
-          ? "Votre clé USB est expédiée gratuitement : nous vous contactons pour convenir de l'expédition."
-          : PAID_MESSAGE[delivery ?? "numerique"]
+      shipped
+        ? "Votre clé USB est expédiée gratuitement : nous vous contactons pour convenir de l'expédition."
+        : PAID_MESSAGE[delivery ?? "numerique"]
     }`;
     body = isOwner
       ? base

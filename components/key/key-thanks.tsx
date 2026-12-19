@@ -20,10 +20,7 @@ export function KeyThanks({
   wish,
   whatsappHref,
   backHref,
-  recipient,
 }: {
-  /** La personne qui reçoit la clé, si ce n'est pas le client. */
-  recipient?: string;
   firstName: string;
   reference: string;
   quantity: number;
@@ -48,7 +45,7 @@ export function KeyThanks({
             {fr(THANKS.title(firstName))}
           </h1>
           <p className="text-ink-soft mt-3 text-[1.0625rem] leading-[1.7]">
-            {fr(recipient ? THANKS.leadRelative(recipient) : THANKS.lead)}
+            {fr(THANKS.lead)}
           </p>
 
           <dl className="border-line bg-paper-raised mt-7 grid grid-cols-1 gap-x-6 gap-y-4 rounded-xl border p-5 text-sm sm:grid-cols-2">
@@ -62,12 +59,6 @@ export function KeyThanks({
                 {quantity} clé{quantity > 1 ? "s" : ""} · {formatPrice(total)}
               </dd>
             </div>
-            {recipient ? (
-              <div className="sm:col-span-2">
-                <dt className="text-ink-faint">Remise à</dt>
-                <dd className="text-ink font-semibold">{recipient}</dd>
-              </div>
-            ) : null}
             <div className="sm:col-span-2">
               <dt className="text-ink-faint">Lieu de livraison (gratuite)</dt>
               <dd className="text-ink font-semibold">
@@ -96,21 +87,19 @@ export function KeyThanks({
             Ce qui se passe maintenant
           </h2>
           <ol className="mt-4 flex flex-col gap-4">
-            {(recipient ? THANKS.nextRelative(recipient) : THANKS.next).map(
-              (text, index) => (
-                <li key={text} className="flex items-start gap-4">
-                  <span
-                    aria-hidden
-                    className="font-display bg-brand-50 text-brand-text flex size-8 shrink-0 items-center justify-center rounded-full text-sm"
-                  >
-                    {index + 1}
-                  </span>
-                  <p className="text-ink-soft min-w-0 pt-0.5 leading-[1.65]">
-                    {fr(text)}
-                  </p>
-                </li>
-              ),
-            )}
+            {THANKS.next.map((text, index) => (
+              <li key={text} className="flex items-start gap-4">
+                <span
+                  aria-hidden
+                  className="font-display bg-brand-50 text-brand-text flex size-8 shrink-0 items-center justify-center rounded-full text-sm"
+                >
+                  {index + 1}
+                </span>
+                <p className="text-ink-soft min-w-0 pt-0.5 leading-[1.65]">
+                  {fr(text)}
+                </p>
+              </li>
+            ))}
           </ol>
 
           <p className="mt-8 text-center text-sm">

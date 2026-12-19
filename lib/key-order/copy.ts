@@ -30,12 +30,6 @@ export const HERO = {
     "À Ouagadougou : payez à la livraison, ou en ligne si vous préférez",
     "Autres villes : expédition gratuite après paiement en ligne",
   ],
-  /** Les mêmes, pour un visiteur à l'étranger : il commande pour un proche et paie en ligne. */
-  bulletsAbroad: [
-    "Vous payez en ligne, votre proche reçoit la clé",
-    "Livraison gratuite partout au Burkina Faso",
-    "À Ouagadougou nous livrons, dans les autres villes nous expédions",
-  ],
 };
 
 /** Textes du choix de paiement dans le formulaire. */
@@ -44,10 +38,6 @@ export const PAYMENT = {
   delivery: "Payer à la livraison",
   deliveryHint:
     "Vous ne payez rien maintenant : vous réglez à la réception de votre clé.",
-  deliveryHintRelative:
-    "Rien à payer maintenant : la personne qui reçoit la clé règle à la réception.",
-  abroad:
-    "Vous commandez depuis l'étranger : le paiement se fait en ligne et la clé est remise à la personne de votre choix au Burkina Faso.",
   online: "Payer maintenant en ligne",
   onlineHint:
     "Vous serez redirigé vers une page de paiement sécurisée : Mobile Money ou carte bancaire.",
@@ -59,7 +49,6 @@ export const PAYMENT = {
   emailOptional: "E-mail (facultatif)",
   totalNow: "À payer maintenant",
   totalDelivery: "À payer à la livraison",
-  totalRelative: "À payer à la réception",
 };
 
 export const STATS: { value: string; label: string }[] = [
@@ -266,14 +255,13 @@ export const KNOW = {
     "Elle se branche sur un ordinateur Windows ou Mac.",
     "La livraison est gratuite, et uniquement au Burkina Faso : livraison à Ouagadougou, expédition vers les autres villes.",
     "À Ouagadougou, vous pouvez payer à la livraison. Dans les autres villes, la clé est expédiée une fois le paiement en ligne effectué.",
-    "Vous êtes à l'étranger ? Vous pouvez commander pour un proche au Burkina Faso, en payant en ligne.",
   ],
 };
 
 export const FORM = {
   eyebrow: "Commander",
   title: "Commandez votre clé en une minute",
-  lead: "Pour vous ou pour un proche. À Ouagadougou, nous livrons ; dans les autres villes, nous expédions la clé après le paiement en ligne. Nous vous contactons ensuite sur WhatsApp pour tout confirmer.",
+  lead: "Choisissez votre ville. À Ouagadougou, nous vous livrons et vous pouvez payer à la livraison. Dans les autres villes, nous expédions la clé après votre paiement en ligne. Nous vous contactons ensuite sur WhatsApp pour tout confirmer.",
   submit: "Je commande ma clé",
   legal:
     "En commandant, vous acceptez nos conditions générales de vente. Vos informations ne servent qu'à vous livrer.",
@@ -283,12 +271,6 @@ export const FINAL = {
   title: "Votre clé vous attend.",
   text: "Se former commence par un premier pas. Le vôtre prend une minute, et nous vous contactons ensuite sur WhatsApp pour tout confirmer.",
   cta: "Je commande ma clé",
-};
-
-/** Affiché aux visiteurs hors du Burkina Faso : ils commandent pour un proche. */
-export const DIASPORA = {
-  title: "Vous êtes hors du Burkina Faso ?",
-  text: "Commandez pour un proche : vous payez en ligne, nous lui remettons la clé au Burkina Faso.",
 };
 
 /**
@@ -311,11 +293,6 @@ export const PAGE_FAQ: Faq[] = [
     answer:
       "Oui. Dans le formulaire, vous indiquez le jour qui vous arrange, ou « le plus tôt possible ». Nous le confirmons avec vous sur WhatsApp.",
   },
-  {
-    question: "Je suis hors du Burkina Faso, puis-je commander ?",
-    answer:
-      "Oui, pour une personne au Burkina Faso. Vous indiquez son nom, son numéro et son lieu de livraison, vous payez en ligne, et nous lui remettons la clé.",
-  },
 ];
 
 /** Page de remerciement : seulement les commandes à payer à la livraison (le paiement en ligne revient sur /commande/retour). */
@@ -323,13 +300,6 @@ export const THANKS = {
   title: (firstName: string) =>
     `Merci ${firstName}, votre commande est enregistrée`,
   lead: "Vous payez à la réception de votre clé. Nous vous écrivons sur WhatsApp pour confirmer votre livraison : gardez votre téléphone à portée de main.",
-  leadRelative: (recipient: string) =>
-    `La clé sera remise à ${recipient}, qui paie à la réception. Nous vous écrivons sur WhatsApp pour confirmer la livraison.`,
-  nextRelative: (recipient: string) => [
-    "Nous vous écrivons sur WhatsApp pour confirmer l'adresse et le jour de livraison.",
-    `Nous livrons gratuitement ${recipient} à Ouagadougou, à domicile ou au bureau.`,
-    `${recipient} paie à la réception de la clé.`,
-  ],
   next: [
     "Nous vous écrivons sur WhatsApp pour confirmer l'adresse et le jour de livraison.",
     "Nous vous livrons gratuitement à Ouagadougou, à domicile ou au bureau.",

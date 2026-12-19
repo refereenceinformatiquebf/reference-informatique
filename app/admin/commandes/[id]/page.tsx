@@ -22,11 +22,7 @@ import { whatsappLinkTo } from "@/lib/site";
 import { getClientEmail } from "@/lib/orders";
 import { displayPhone } from "@/lib/phone";
 import { reminderMessageForOrder } from "@/lib/checkout/reminder-message";
-import {
-  modeFromNote,
-  recipientFromNote,
-  wishFromNote,
-} from "@/lib/key-order/rules";
+import { modeFromNote, wishFromNote } from "@/lib/key-order/rules";
 import { buildManualEmailPrefill } from "@/lib/admin/manual-email";
 import { isManualEmailConfigured } from "@/lib/email/manual-fallback";
 import {
@@ -81,8 +77,6 @@ export default async function AdminOrderDetailPage({
   // Jour de livraison voulu par le client (formulaire de la page de la clé), écrit dans la note.
   const wantedDay = wishFromNote(order.internalNote);
   const wantedMode = modeFromNote(order.internalNote);
-  // Clé commandée pour un proche : on écrit et on remet à LUI, le client reste l'acheteur.
-  const recipient = recipientFromNote(order.internalNote);
   const now = new Date();
   const pendingSince = now.getTime() - order.createdAt.getTime();
   const pendingLong = pendingSince > 24 * 60 * 60 * 1000;
@@ -293,17 +287,6 @@ export default async function AdminOrderDetailPage({
             >
               <Facts
                 items={[
-                  ...(recipient
-                    ? [
-                        { label: "Destinataire", value: recipient.name },
-                        {
-                          label: "Commandé par",
-                          value: order.profile.phone
-                            ? `${order.profile.name}, ${displayPhone(order.profile.phone)}`
-                            : order.profile.name,
-                        },
-                      ]
-                    : []),
                   { label: "Ville", value: order.shippingCity ?? "—" },
                   {
                     label: "Téléphone de livraison",
@@ -337,18 +320,14 @@ export default async function AdminOrderDetailPage({
                     <a
                       href={whatsappLinkTo(
                         shippingPhone,
-                        recipient
-                          ? `Bonjour ${recipient.name}, ${order.profile.name} a commandé pour vous une clé USB de formations. Où et quand pouvons-nous vous la remettre ?`
-                          : `Bonjour ${order.profile.name}, nous préparons la livraison de votre clé USB. Où et quand pouvons-nous vous la remettre ?`,
+                        `Bonjour ${order.profile.name}, nous préparons la livraison de votre clé USB. Où et quand pouvons-nous vous la remettre ?`,
                         order.profile.country,
                       )}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="border-line text-success-text hover:border-success inline-flex min-h-9 items-center rounded-md border px-3 text-[0.8125rem] font-medium"
                     >
-                      {recipient
-                        ? "Écrire au destinataire sur WhatsApp"
-                        : "Écrire au client sur WhatsApp"}
+                      Écrire au client sur WhatsApp
                     </a>
                   ) : null}
                   {order.deliveryStatus !== "EN_LIVRAISON" &&

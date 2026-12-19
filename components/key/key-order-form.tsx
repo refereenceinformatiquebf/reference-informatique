@@ -8,7 +8,6 @@ import { Form } from "@/components/ui/form";
 import { Honeypot } from "@/components/ui/honeypot";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PhoneInput } from "@/components/ui/phone-input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { IconFleche, IconWhatsapp } from "@/components/icons";
@@ -20,7 +19,6 @@ import { formatPrice } from "@/lib/format";
 import { whatsappLink } from "@/lib/site";
 import { PAYMENT } from "@/lib/key-order/copy";
 import { OTHER_CITY, isOuagadougou } from "@/lib/key-order/city";
-import type { AfricanCountry } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 
 function Submit({
@@ -49,11 +47,6 @@ const WISH_OPTIONS = [
   { value: "date", label: "Un jour précis" },
 ] as const;
 
-const FOR_OPTIONS = [
-  { value: "me", label: "Pour moi" },
-  { value: "relative", label: "Pour un proche" },
-] as const;
-
 /** Une case à cocher en forme de carte (choix du jour, du paiement). */
 function Choice({
   checked,
@@ -77,10 +70,8 @@ function Choice({
 }
 
 /**
- * Formulaire de commande de la clé : prénom, nom, numéro WhatsApp (avec indicatif), ville, lieu de
- * livraison, jour voulu, nombre de clés, e-mail. On peut commander pour soi ou pour un proche (nom et
- * numéro burkinabè de la personne qui reçoit) ; depuis l'étranger (numéro non burkinabè), c'est toujours
- * pour un proche et payé en ligne. Selon la ville : à Ouagadougou on LIVRE et le client choisit entre
+ * Formulaire de commande de la clé : prénom, nom, numéro WhatsApp, ville, lieu de livraison, jour
+ * voulu, nombre de clés, e-mail. Selon la ville : à Ouagadougou on LIVRE et le client choisit entre
  * payer à la livraison ou en ligne ; ailleurs on EXPÉDIE, après un paiement en ligne obligatoire. L'e-mail
  * n'est obligatoire que pour payer en ligne. Les valeurs saisies restent à l'écran en cas d'erreur ;
  * toutes les règles sont refaites côté serveur (lib/actions/key-order.ts).
@@ -92,12 +83,7 @@ export function KeyOrderForm({
   cities,
   submitLabel,
   legal,
-  abroad = false,
-  dialCountry,
 }: {
-  /** Visiteur hors du Burkina Faso : « pour un proche » et indicatif de son pays présélectionnés. */
-  abroad?: boolean;
-  dialCountry?: AfricanCountry;
   unitPrice: number;
   maxQuantity: number;
   /** Premier et dernier jour de livraison possibles (AAAA-MM-JJ), calculés côté serveur. */
@@ -109,10 +95,6 @@ export function KeyOrderForm({
   const [state, action] = useActionState<KeyOrderState, FormData>(
     submitKeyOrderAction,
     undefined,
-  );
-  const [phone, setPhone] = useState("");
-  const [forWhom, setForWhom] = useState<"me" | "relative">(
-    abroad ? "relative" : "me",
   );
   const [city, setCity] = useState("");
   const [otherCity, setOtherCity] = useState("");
@@ -136,10 +118,7 @@ export function KeyOrderForm({
   const typedCity = (city === OTHER_CITY ? otherCity : city).trim();
   const known = typedCity !== "";
   const ouaga = known && isOuagadougou(typedCity);
-  // Numéro non burkinabè : l'acheteur est à l'étranger (le serveur le redécide de la même façon).
-  const foreign = phone === "" ? abroad : !phone.startsWith("+226");
-  const relative = foreign || forWhom === "relative";
-  const online = foreign || (known && (!ouaga || pay === "online"));
+  const online = known && (!ouaga || pay === "online");
   const total = formatPrice(unitPrice * quantity);
   const where = ouaga || !known ? "livré" : "expédié";
 
@@ -169,39 +148,9 @@ export function KeyOrderForm({
         </div>
       ) : null}
 
-      {foreign ? (
-        <p className="border-brand bg-brand-50 text-ink rounded-lg border px-4 py-3 text-sm leading-relaxed">
-          {PAYMENT.abroad}
-        </p>
-      ) : (
-        <fieldset className="flex flex-col gap-3">
-          <legend className="text-ink text-sm font-medium">
-            Pour qui est la clé ?
-          </legend>
-          <div className="grid grid-cols-2 gap-3">
-            {FOR_OPTIONS.map((option) => (
-              <Choice key={option.value} checked={forWhom === option.value}>
-                <input
-                  type="radio"
-                  name="forWhom"
-                  value={option.value}
-                  checked={forWhom === option.value}
-                  onChange={() => setForWhom(option.value)}
-                  className="accent-brand mt-0.5 size-4"
-                />
-                <span className="font-medium">{option.label}</span>
-              </Choice>
-            ))}
-          </div>
-        </fieldset>
-      )}
-      {foreign ? <input type="hidden" name="forWhom" value="relative" /> : null}
-
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="key-firstName">
-            {relative ? "Votre prénom" : "Prénom"}
-          </Label>
+          <Label htmlFor="key-firstName">Prénom</Label>
           <Input
             id="key-firstName"
             name="firstName"
@@ -213,7 +162,7 @@ export function KeyOrderForm({
           <FieldError message={errors.firstName?.[0]} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="key-lastName">{relative ? "Votre nom" : "Nom"}</Label>
+          <Label htmlFor="key-lastName">Nom</Label>
           <Input
             id="key-lastName"
             name="lastName"
@@ -228,71 +177,32 @@ export function KeyOrderForm({
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="key-phone">Votre numéro WhatsApp</Label>
-        <PhoneInput
-          id="key-phone"
-          value={phone}
-          onChange={setPhone}
-          defaultCountry={dialCountry}
-          otherLabel="Autre"
-          required
-          aria-invalid={bad("phone")}
-        />
-        <input type="hidden" name="phone" value={phone} />
-        <p className="text-ink-faint text-xs">
+        <div className="flex min-w-0 gap-2">
+          <span
+            aria-hidden
+            className="border-line-strong bg-paper-raised text-ink-soft flex min-h-11 shrink-0 items-center rounded-md border px-3.5 text-sm font-medium"
+          >
+            +226
+          </span>
+          <Input
+            id="key-phone"
+            name="phone"
+            type="tel"
+            inputMode="numeric"
+            autoComplete="tel-national"
+            placeholder="70 12 34 56"
+            required
+            maxLength={20}
+            aria-invalid={bad("phone")}
+            aria-describedby="key-phone-aide"
+            className="min-w-0"
+          />
+        </div>
+        <p id="key-phone-aide" className="text-ink-faint text-xs">
           C&apos;est sur ce numéro que nous vous écrivons pour confirmer.
         </p>
         <FieldError message={errors.phone?.[0]} />
       </div>
-
-      {relative ? (
-        <fieldset className="border-line bg-paper-raised flex min-w-0 flex-col gap-4 rounded-xl border p-4 sm:p-5">
-          <legend className="text-ink float-left mb-1 w-full text-sm font-semibold">
-            La personne qui reçoit la clé au Burkina Faso
-          </legend>
-          <div className="clear-both grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="key-recipientName">Son nom et prénom</Label>
-              <Input
-                id="key-recipientName"
-                name="recipientName"
-                autoComplete="off"
-                required
-                maxLength={80}
-                className="bg-paper"
-                aria-invalid={bad("recipientName")}
-              />
-              <FieldError message={errors.recipientName?.[0]} />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="key-recipientPhone">Son numéro au Burkina</Label>
-              <div className="flex min-w-0 gap-2">
-                <span
-                  aria-hidden
-                  className="border-line-strong bg-paper text-ink-soft flex min-h-11 shrink-0 items-center rounded-md border px-3 text-sm font-medium"
-                >
-                  +226
-                </span>
-                <Input
-                  id="key-recipientPhone"
-                  name="recipientPhone"
-                  type="tel"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  placeholder="70 12 34 56"
-                  required
-                  maxLength={20}
-                  className="bg-paper min-w-0"
-                  aria-invalid={bad("recipientPhone")}
-                />
-              </div>
-              <FieldError message={errors.recipientPhone?.[0]} />
-            </div>
-          </div>
-          <p className="text-ink-faint text-xs">
-            C&apos;est ce numéro que nous appelons pour lui remettre la clé.
-          </p>
-        </fieldset>
-      ) : null}
 
       <div
         className={cn(
@@ -336,9 +246,7 @@ export function KeyOrderForm({
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="key-address">
-          {relative ? "Son lieu de livraison" : "Lieu de livraison"}
-        </Label>
+        <Label htmlFor="key-address">Lieu de livraison</Label>
         <Textarea
           id="key-address"
           name="address"
@@ -358,14 +266,6 @@ export function KeyOrderForm({
         <p className="text-ink-soft border-line bg-paper-raised rounded-lg border px-4 py-3 text-sm">
           {PAYMENT.chooseCity}
         </p>
-      ) : foreign ? (
-        <div className="border-brand bg-brand-50 text-ink rounded-lg border px-4 py-3 text-sm leading-relaxed">
-          <input type="hidden" name="pay" value="online" />
-          <p className="font-semibold">
-            {ouaga ? PAYMENT.livraisonTitle : PAYMENT.expedition(typedCity)}
-          </p>
-          <p className="text-ink-soft mt-1">{PAYMENT.onlineHint}</p>
-        </div>
       ) : ouaga ? (
         <fieldset className="flex flex-col gap-3">
           <legend className="text-ink text-sm font-medium">
@@ -384,9 +284,7 @@ export function KeyOrderForm({
               <span className="min-w-0">
                 <span className="block font-semibold">{PAYMENT.delivery}</span>
                 <span className="text-ink-soft mt-0.5 block text-[0.8125rem] font-normal">
-                  {relative
-                    ? PAYMENT.deliveryHintRelative
-                    : PAYMENT.deliveryHint}
+                  {PAYMENT.deliveryHint}
                 </span>
               </span>
             </Choice>
@@ -418,11 +316,9 @@ export function KeyOrderForm({
 
       <fieldset className="flex flex-col gap-3">
         <legend className="text-ink text-sm font-medium">
-          {relative
-            ? "Quand faut-il remettre la clé ?"
-            : where === "livré"
-              ? "Quand voulez-vous être livré ?"
-              : "Quand souhaitez-vous recevoir votre clé ?"}
+          {where === "livré"
+            ? "Quand voulez-vous être livré ?"
+            : "Quand souhaitez-vous recevoir votre clé ?"}
         </legend>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {WISH_OPTIONS.map((option) => (
@@ -497,11 +393,7 @@ export function KeyOrderForm({
       <div className="border-line bg-paper-raised flex items-center justify-between gap-4 rounded-lg border px-4 py-3">
         <div className="min-w-0">
           <p className="text-ink-soft text-xs">
-            {online
-              ? PAYMENT.totalNow
-              : relative
-                ? PAYMENT.totalRelative
-                : PAYMENT.totalDelivery}
+            {online ? PAYMENT.totalNow : PAYMENT.totalDelivery}
           </p>
           <p className="text-ink-faint text-xs">
             {where === "livré" ? "Livraison gratuite" : "Expédition gratuite"}
@@ -517,12 +409,7 @@ export function KeyOrderForm({
         pendingLabel={online ? "Ouverture du paiement…" : "Envoi en cours…"}
       />
       <p className="text-ink-faint text-center text-xs leading-relaxed">
-        {online
-          ? PAYMENT.onlineHint
-          : relative
-            ? PAYMENT.deliveryHintRelative
-            : PAYMENT.deliveryHint}{" "}
-        {legal}{" "}
+        {online ? PAYMENT.onlineHint : PAYMENT.deliveryHint} {legal}{" "}
         <a
           href="/conditions-generales"
           className="underline underline-offset-4"

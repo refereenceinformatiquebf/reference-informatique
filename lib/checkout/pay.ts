@@ -65,8 +65,7 @@ export async function openOnlinePayment(params: {
     customer: {
       email,
       name: profile.name,
-      // Le numéro du PAYEUR : une clé offerte à un proche se livre sur un autre numéro.
-      phone: profile.phone ?? order.shippingPhone ?? undefined,
+      phone: order.shippingPhone ?? profile.phone ?? undefined,
     },
   });
 

@@ -32,25 +32,13 @@ import { CheckoutError, openOnlinePayment } from "@/lib/checkout/pay";
 import { sendLinksForOrder } from "@/lib/checkout/links";
 import { phoneRequired } from "@/lib/checkout/rules";
 import { sendMetaInitiateCheckoutEvent } from "@/lib/meta-capi";
-import {
-  isBurkinaNumber,
-  parseRecipient,
-  withRecipientNote,
-  type KeyRecipient,
-} from "@/lib/key-order/rules";
+import { burkinaPhone, parseBurkinaPhone } from "@/lib/key-order/rules";
 
 export type OrderFormState =
   | {
       error?: string;
       fieldErrors?: Partial<
-        Record<
-          | keyof ShippingInput
-          | keyof BuyerInput
-          | "quantity"
-          | "recipientName"
-          | "recipientPhone",
-          string[]
-        >
+        Record<keyof ShippingInput | keyof BuyerInput | "quantity", string[]>
       >;
     }
   | undefined;
@@ -62,8 +50,6 @@ type OrderContext = {
   catalogProduct: Product;
   productRow: NonNullable<Awaited<ReturnType<typeof ensureProductRow>>>;
   shipping: ShippingInput | null;
-  /** Clé physique offerte ou commandée pour un proche : c'est à lui qu'on la remet. */
-  recipient: KeyRecipient | null;
   quantity: number;
   visitorCountry: Awaited<ReturnType<typeof getVisitorCountry>>;
 };
@@ -72,6 +58,12 @@ const UNAVAILABLE =
   "Ce produit n'est pas disponible. Retournez à la boutique pour en choisir un autre.";
 
 /** Page qui suit la commande ; elle se rafraîchit seule tant que le paiement n'est pas confirmé. */
+/** « 70 12 34 56 » devient « +226 70123456 » ; tout autre numéro est laissé tel quel. */
+function withBurkinaCode(raw: string) {
+  const local = parseBurkinaPhone(raw);
+  return local ? burkinaPhone(local) : raw;
+}
+
 function followUpUrl(orderId: string) {
   return `/commande/retour?order=${orderId}`;
 }
@@ -86,10 +78,8 @@ function followUpUrl(orderId: string) {
  * son email et son téléphone (voir lib/checkout/buyer.ts).
  *
  * Règle d'accès par pays : un produit réservé à un pays ne se commande pas
- * depuis un autre, même en forgeant la requête, SAUF une clé physique, livrée au
- * Burkina Faso et commandable de partout par son lien (un proche paie depuis
- * l'étranger). Avec un numéro étranger, il faut alors le nom et le numéro
- * burkinabè de la personne qui reçoit.
+ * depuis un autre, même en forgeant la requête, SAUF une clé physique,
+ * commandable de partout par son lien (elle est livrée au Burkina Faso).
  */
 async function prepareOrder(
   formData: FormData,
@@ -114,7 +104,11 @@ async function prepareOrder(
   const parsedBuyer = buyerSchema.safeParse({
     name: formData.get("name") ?? signedIn?.name,
     email: signedInEmail ?? formData.get("email"),
-    phone: formData.get("phone"),
+    // Une clé est livrée au Burkina Faso : un numéro local à 8 chiffres reçoit son indicatif.
+    phone:
+      catalogProduct.delivery === "cle-physique"
+        ? withBurkinaCode(String(formData.get("phone") ?? ""))
+        : formData.get("phone"),
   });
   if (!parsedBuyer.success) {
     return {
@@ -135,7 +129,6 @@ async function prepareOrder(
   }
 
   let shipping: ShippingInput | null = null;
-  let recipient: KeyRecipient | null = null;
   let quantity = 1;
   if (catalogProduct.delivery === "cle-physique") {
     const parsed = shippingSchema.safeParse({
@@ -150,21 +143,6 @@ async function prepareOrder(
       };
     }
     shipping = parsed.data;
-
-    if (
-      !isBurkinaNumber(buyer.phone) ||
-      formData.get("forWhom") === "relative"
-    ) {
-      const checked = parseRecipient(
-        String(formData.get("recipientName") ?? ""),
-        String(formData.get("recipientPhone") ?? ""),
-      );
-      if (!checked.ok) {
-        return { ok: false, state: { fieldErrors: checked.errors } };
-      }
-      recipient = checked.recipient;
-      shipping = { ...shipping, phone: recipient.phone };
-    }
 
     // Nombre de clés : borné côté serveur, jamais cru tel quel.
     const rawQuantity = Number(formData.get("quantity") ?? 1);
@@ -203,7 +181,6 @@ async function prepareOrder(
       catalogProduct,
       productRow,
       shipping,
-      recipient,
       quantity,
       visitorCountry,
     },
@@ -224,7 +201,6 @@ async function getOrCreatePendingOrder(
   channel: "BOUTIQUE" | "WHATSAPP",
 ) {
   const { profile, catalogProduct, productRow, shipping, quantity } = context;
-  const { recipient } = context;
   const physical = catalogProduct.delivery === "cle-physique";
   const unitPrice = catalogProduct.price;
   const amount = unitPrice * quantity;
@@ -287,11 +263,6 @@ async function getOrCreatePendingOrder(
         channel,
         paymentProvider: provider,
         ...shippingData,
-        ...(physical
-          ? {
-              internalNote: withRecipientNote(pending.internalNote, recipient),
-            }
-          : {}),
         ...metaSignals,
       },
     });
@@ -323,9 +294,6 @@ async function getOrCreatePendingOrder(
       // Lien personnel de suivi : prêt dès la création (envoyé par email, jamais affiché).
       accessToken: newAccessToken(),
       ...shippingData,
-      ...(recipient
-        ? { internalNote: withRecipientNote(null, recipient) }
-        : {}),
       ...metaSignals,
     },
   });
@@ -418,7 +386,7 @@ async function startOnlineCheckout(context: OrderContext): Promise<string> {
 
 /** Commande par WhatsApp : enregistre la commande puis ouvre la conversation. */
 async function startWhatsappOrder(context: OrderContext): Promise<string> {
-  const { catalogProduct, shipping, recipient, profile } = context;
+  const { catalogProduct, shipping, profile } = context;
 
   const { order } = await getOrCreatePendingOrder(context, "WHATSAPP");
 
@@ -451,7 +419,6 @@ async function startWhatsappOrder(context: OrderContext): Promise<string> {
   ];
   if (shipping) {
     lines.push(
-      ...(recipient ? [`Pour : ${recipient.name}`] : []),
       `Livraison : ${shipping.city}, ${shipping.address}`,
       `Téléphone : ${shipping.phone}`,
     );

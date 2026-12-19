@@ -8,7 +8,6 @@ import {
   KEY_PATH,
   KEY_SLUG,
   confirmationMessage,
-  recipientFromNote,
   wishFromNote,
 } from "@/lib/key-order/rules";
 import { productParams } from "@/lib/meta-pixel";
@@ -71,8 +70,6 @@ export default async function KeyThanksPage({
   const firstName = order.profile.name.split(" ")[0] || order.profile.name;
   const reference = order.id.slice(0, 8).toUpperCase();
   const wish = wishFromNote(order.internalNote) ?? "le plus tôt possible";
-  // Seulement le nom que le client vient de saisir, jamais son numéro.
-  const recipient = recipientFromNote(order.internalNote)?.name;
 
   return (
     <div className={`pack-type ${headingFont.variable} ${bodyFont.variable}`}>
@@ -94,7 +91,6 @@ export default async function KeyThanksPage({
         city={order.shippingCity}
         address={order.shippingAddress}
         wish={wish}
-        recipient={recipient}
         backHref={KEY_PATH}
         whatsappHref={whatsappLink(
           confirmationMessage({
@@ -104,7 +100,6 @@ export default async function KeyThanksPage({
             city: order.shippingCity,
             address: order.shippingAddress,
             wish,
-            recipientName: recipient,
           }),
         )}
       />

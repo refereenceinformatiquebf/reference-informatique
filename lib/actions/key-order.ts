@@ -15,10 +15,10 @@ import { sendMetaInitiateCheckoutEvent } from "@/lib/meta-capi";
 import { CheckoutError, openOnlinePayment } from "@/lib/checkout/pay";
 import { cancelSaspaySession } from "@/lib/payments/saspay";
 import { dayOf } from "@/lib/availability/rules";
-import { countryFromPhone } from "@/lib/phone";
 import {
   KEY_PATH,
   KEY_SLUG,
+  burkinaPhone,
   keyOrderSchema,
   orderNote,
   type KeyOrderField,
@@ -60,13 +60,12 @@ async function readSignals(): Promise<KeyOrderSignals> {
 
 /**
  * Commande de la clé depuis sa page de vente. Dans l'ordre : champ piège, vérification des champs
- * (rien n'est écrit tant qu'ils sont faux), produit commandable par son lien (de n'importe quel pays :
- * un proche à l'étranger commande pour quelqu'un au Burkina), limites de débit, commande, alerte à
- * l'équipe, puis :
- *  - paiement à la livraison (Ouagadougou, acheteur avec un numéro burkinabè) : page de remerciement ;
- *  - paiement en ligne (obligatoire ailleurs) : page de paiement SasPay, puis /commande/retour.
- * Le serveur redécide lui-même du mode de paiement : un client d'une autre ville ou à l'étranger ne peut
- * pas choisir le paiement à la livraison, même en forgeant la requête.
+ * (rien n'est écrit tant qu'ils sont faux), produit commandable par son lien, limites de débit,
+ * commande, alerte à l'équipe, puis :
+ *  - paiement à la livraison (Ouagadougou) : page de remerciement ;
+ *  - paiement en ligne (obligatoire hors Ouagadougou) : page de paiement SasPay, puis /commande/retour.
+ * Le serveur redécide lui-même du mode de paiement : un client d'une autre ville ne peut pas choisir
+ * le paiement à la livraison, même en forgeant la requête.
  */
 export async function submitKeyOrderAction(
   _state: KeyOrderState,
@@ -79,9 +78,6 @@ export async function submitKeyOrderAction(
     firstName: text(formData, "firstName"),
     lastName: text(formData, "lastName"),
     phone: text(formData, "phone"),
-    forWhom: text(formData, "forWhom") || undefined,
-    recipientName: text(formData, "recipientName"),
-    recipientPhone: text(formData, "recipientPhone"),
     city: text(formData, "city"),
     otherCity: text(formData, "otherCity"),
     address: text(formData, "address"),
@@ -127,8 +123,7 @@ export async function submitKeyOrderAction(
 
     // L'équipe est prévenue tout de suite, quel que soit le mode de paiement (le client, lui,
     // n'attend personne). Le paiement en ligne, une fois confirmé, déclenche son propre e-mail.
-    const phone = input.phone;
-    const buyerCountry = countryFromPhone(phone);
+    const phone = burkinaPhone(input.phone);
     runAfterResponse(async () => {
       await Promise.allSettled([
         sendOrderAlert({
@@ -136,8 +131,7 @@ export async function submitKeyOrderAction(
           orderId: saved.orderId,
           clientName: `${input.firstName} ${input.lastName}`,
           clientPhone: phone,
-          clientCountry:
-            buyerCountry === "Autre" ? "Numéro étranger" : buyerCountry,
+          clientCountry: "Burkina Faso",
           clientEmail: email ?? undefined,
           productName: product.name,
           amount: saved.amount,
@@ -146,7 +140,7 @@ export async function submitKeyOrderAction(
           shipping: {
             city: input.city,
             address: input.address,
-            phone: input.recipient?.phone ?? phone,
+            phone,
           },
           note: orderNote(input),
         }),

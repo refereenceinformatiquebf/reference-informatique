@@ -8,16 +8,16 @@ Cible : `C:\reference-informatique\reference-informatique-v2`, adresse `/cle-for
 
 ## État : tout est exécuté (chantiers 1 à 9)
 
-| #   | Chantier                                                                                                                      | Résultat                                                                                                                                            |
-| --- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Audit : ce que le site sait déjà faire                                                                                        | Le produit existe (`lib/catalog/keys.ts`, 12 000 F, 11 modules, Burkina seulement) ; aucune clé n'avait jamais été commandée                        |
-| 2   | Architecture et mise en page                                                                                                  | `app/cle-formations-completes/page.tsx` : héros, chiffres, problèmes, solution, 11 formations, colis, étapes, FAQ, formulaire                       |
-| 3   | Rédaction                                                                                                                     | `lib/key-order/copy.ts` : chaque phrase vient du catalogue, de l'affiche ou du site                                                                 |
-| 4   | Formulaire et commande                                                                                                        | `components/key/key-order-form.tsx`, `lib/actions/key-order.ts`, `lib/key-order/*`, page `/merci`                                                   |
-| 5   | Mesure, pays, mode sans distraction                                                                                           | Pixel (ViewContent, InitiateCheckout, Conversions API), JSON-LD, règle « Burkina seulement » refaite côté serveur                                   |
-| 6   | Vérification complète et mise en ligne                                                                                        | Tests, essai sur la vraie base (transaction annulée), captures, parcours du pack avant/après                                                        |
-| 7   | Livraison / expédition et paiement                                                                                            | Ouagadougou : livraison, paiement à la livraison OU en ligne ; autres villes : expédition, paiement en ligne obligatoire (SasPay)                   |
-| 8   | Ouverture à tous les pays par le lien, commande pour un proche, textes « ce que vous gagnez » (remplace le mode test, retiré) | Formulaire et paiement ouverts depuis n'importe quel pays ; nom et numéro burkinabè du proche ; bloc « Excel avancé » ; affiche et photo redressées |
+| #   | Chantier                                                                                 | Résultat                                                                                                                          |
+| --- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Audit : ce que le site sait déjà faire                                                   | Le produit existe (`lib/catalog/keys.ts`, 12 000 F, 11 modules, Burkina seulement) ; aucune clé n'avait jamais été commandée      |
+| 2   | Architecture et mise en page                                                             | `app/cle-formations-completes/page.tsx` : héros, chiffres, problèmes, solution, 11 formations, colis, étapes, FAQ, formulaire     |
+| 3   | Rédaction                                                                                | `lib/key-order/copy.ts` : chaque phrase vient du catalogue, de l'affiche ou du site                                               |
+| 4   | Formulaire et commande                                                                   | `components/key/key-order-form.tsx`, `lib/actions/key-order.ts`, `lib/key-order/*`, page `/merci`                                 |
+| 5   | Mesure, pays, mode sans distraction                                                      | Pixel (ViewContent, InitiateCheckout, Conversions API), JSON-LD, règle « Burkina seulement » refaite côté serveur                 |
+| 6   | Vérification complète et mise en ligne                                                   | Tests, essai sur la vraie base (transaction annulée), captures, parcours du pack avant/après                                      |
+| 7   | Livraison / expédition et paiement                                                       | Ouagadougou : livraison, paiement à la livraison OU en ligne ; autres villes : expédition, paiement en ligne obligatoire (SasPay) |
+| 8   | Commande possible par le lien depuis n'importe quel pays ; textes « ce que vous gagnez » | Même page et même formulaire pour tous, pensés pour le Burkina ; bloc « Excel avancé » ; affiche et photo redressées              |
 
 ## Faits sur lesquels la page s'appuie (rien d'autre)
 
@@ -46,12 +46,12 @@ Cible : `C:\reference-informatique\reference-informatique-v2`, adresse `/cle-for
 | D3  | « +1000 clients satisfaits » (affiche), « classée meilleure » (affiche)                 | **« Plus de 1 700 clients satisfaits »** (affiché « 1 700+ ») ; le classement « meilleure » n'est pas repris (invérifiable)                                                     |
 | D4  | Le texte Facebook dit « depuis votre téléphone »                                        | **Aucune mention du téléphone ni d'OTG** sur la page (un test le vérifie)                                                                                                       |
 | D5  | Quand paie-t-on ?                                                                       | **Ouagadougou** : livraison, au choix paiement à la livraison ou en ligne. **Autre ville** : expédition, paiement en ligne obligatoire                                          |
-| D6  | Un proche à l'étranger (diaspora) voit la publicité ou reçoit le lien                   | La page et son formulaire s'ouvrent partout (non indexée hors Burkina). Il paie en ligne ; la clé est remise à la personne qu'il désigne au Burkina                             |
+| D6  | Qu'en est-il d'un visiteur hors du Burkina qui a le lien ?                              | La MÊME page, sans aucune mention de l'étranger : le site est fait pour le Burkina. Il peut commander et payer (non indexée hors Burkina)                                       |
 | D7  | E-mail facultatif : un compte exige une adresse                                         | Sans e-mail : compte technique `sans-email.<numéro>@reference-informatique.com`, jamais écrit. **Mais obligatoire pour payer en ligne** (SasPay refuse un paiement sans e-mail) |
 | D8  | Lien « Payer en ligne » sous le formulaire                                              | **Retiré** : le paiement en ligne est intégré au formulaire                                                                                                                     |
 | D9  | Alerte à l'équipe à chaque paiement                                                     | Déjà en place : paiement confirmé → e-mail « paiement reçu » à l'équipe (avec ville, mode et jour voulu de la clé)                                                              |
-| D10 | Le propriétaire n'est pas au Burkina et doit pouvoir essayer le vrai parcours           | Plus besoin de mode test (retiré le 19 décembre) : le lien direct ouvre le vrai formulaire partout                                                                              |
-| D11 | Hors Burkina, les clés restent cachées de la boutique, mais leurs liens doivent marcher | Boutique, accueil, espace client et sitemap : filtrés. Lien direct (page de la clé, fiche, /commande/<clé>) : commande possible, pour un proche                                 |
+| D10 | Le propriétaire n'est pas au Burkina et doit pouvoir essayer le vrai parcours           | Le lien direct ouvre le vrai formulaire partout (pas de mode test)                                                                                                              |
+| D11 | Hors Burkina, les clés restent cachées de la boutique, mais leurs liens doivent marcher | Boutique, accueil, espace client et sitemap : filtrés. Lien direct (page de la clé, fiche, /commande/<clé>) : commande possible                                                 |
 
 Encore ouverts (à décider par le propriétaire) :
 
@@ -64,7 +64,7 @@ Encore ouverts (à décider par le propriétaire) :
 
 - Aucun chiffre, avis, garantie, délai ou urgence inventés (ni compte à rebours, ni « stock limité »). Un test le vérifie.
 - Prix, contenu, FAQ et témoignage lus dans le catalogue, jamais recopiés dans la page. Un test le vérifie.
-- La livraison est au Burkina Faso uniquement : le numéro de la personne qui reçoit doit être burkinabè, et un acheteur avec un numéro étranger paie en ligne. Refait côté serveur (une requête forgée n'y échappe pas).
+- Le site parle au Burkina : ne JAMAIS écrire de message « à l'étranger » ou « pour un proche » (décision du propriétaire, un test le vérifie).
 - Rien n'est écrit en base tant que les champs sont faux ; le montant est TOUJOURS calculé par le serveur.
 - Un client sans e-mail ne reçoit jamais aucun e-mail (filtre central dans `sendEmail`).
 - Ne jamais soumettre le vrai formulaire en test : il crée de vraies commandes. Tester en transaction annulée.
@@ -129,22 +129,19 @@ Interdits : promettre un délai d'expédition, proposer le paiement à la livrai
 Critères : npm test (règles, action, relance), scripts/e2e/key-order.e2e.mts (18 contrôles, transaction annulée), Playwright : ville → choix du paiement / encadré d'expédition, libellé du bouton et de l'e-mail, total pour 2 clés, erreur serveur sans création de commande, aucune erreur de console. NE JAMAIS envoyer un formulaire valide en test.
 ```
 
-## 4 ter. Commander pour un proche, depuis n'importe quel pays (chantier 8)
+## 4 ter. Liens directs (chantier 8)
 
 ```
-Besoin : la publicité tourne au Burkina, mais un proche à l'étranger (Côte d'Ivoire, France…) doit pouvoir ouvrir le lien, voir le formulaire, payer, et faire livrer quelqu'un au Burkina. Hors Burkina, les clés restent absentes de la boutique, de l'accueil et du sitemap.
-Règle catalogue : lib/catalog/index.ts isOrderableByLink (clé physique = commandable de partout ; les autres produits réservés restent fermés).
-Règles pures : lib/key-order/rules.ts (parseBuyerPhone : burkinabè ou étranger avec indicatif ; parseRecipient : nom + 8 chiffres burkinabè ; numéro étranger → proche obligatoire et paiement en ligne, même à Ouagadougou ; ligne « Destinataire » dans la note).
-Données (aucune migration) : téléphone de livraison = celui du proche ; téléphone du compte = celui de l'acheteur (relances, paiement) ; nom du proche dans la note de commande (visible dans la fiche admin et les e-mails à l'équipe).
-Formulaires : components/key/key-order-form.tsx (page de vente) et app/commande/[slug]/order-form.tsx (les trois autres clés).
-Critères : npm test, scripts/e2e/key-order.e2e.mts (21 contrôles, transaction annulée), Playwright avec l'en-tête x-vercel-ip-country (FR et BF), aucun envoi valide.
+Besoin : la publicité tourne au Burkina ; quelqu'un qui a le lien doit pouvoir ouvrir la page, remplir le formulaire et payer, où qu'il soit. Hors Burkina, les clés restent absentes de la boutique, de l'accueil et du sitemap.
+Règle : lib/catalog/index.ts isOrderableByLink (clé physique = commandable de partout ; les autres produits réservés restent fermés).
+Interdits (le propriétaire l'a demandé) : tout message, champ ou question qui parle d'un visiteur à l'étranger ou d'un proche. La page et le formulaire sont ceux du Burkina : numéro +226, livraison, paiement.
 ```
 
 ## 5. Mesure, pays, sans distraction
 
 ```
 Pixel : ViewContent sur la page, InitiateCheckout (navigateur + Conversions API, même identifiant) à la commande, Purchase à la validation du paiement (existant).
-Pays : le formulaire est montré à tous. Hors Burkina : encart « commandez pour un proche », indicatif du pays présélectionné, robots noindex.
+Pays : la même page et le même formulaire pour tous ; hors Burkina, seule différence : robots noindex.
 Données structurées : Product (région éligible BF) et FAQPage.
 ```
 

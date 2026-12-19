@@ -7,8 +7,7 @@ import { phoneRequired } from "@/lib/checkout/rules";
 import { PRODUCT_KINDS, isOrderableByLink } from "@/lib/catalog";
 import { getProduct } from "@/lib/catalog/live";
 import { productPath } from "@/lib/catalog/paths";
-import { getVisitorCountry, isHomeCountry } from "@/lib/geo";
-import { dialCountryFor } from "@/lib/phone";
+import { getVisitorCountry } from "@/lib/geo";
 import { formatPrice } from "@/lib/format";
 import { fr } from "@/lib/typography";
 import { Container } from "@/components/ui/section";
@@ -43,8 +42,8 @@ export default async function CommandePage({
   // remplies, les autres commandent avec leur nom, leur email et leur téléphone.
   const profile = await getCurrentProfile();
 
-  // Une clé physique se commande de partout (un proche paie depuis l'étranger) ; un autre produit
-  // réservé à un pays renvoie vers sa fiche, qui l'explique, au lieu d'une page introuvable.
+  // Une clé physique se commande de partout par son lien ; un autre produit réservé à un pays
+  // renvoie vers sa fiche, qui l'explique, au lieu d'une page introuvable.
   const country = await getVisitorCountry();
   const product = await getProduct(slug);
   if (!product) notFound();
@@ -182,8 +181,6 @@ export default async function CommandePage({
             phoneRequired={phoneRequired(product.delivery)}
             buyer={buyer}
             unitPrice={product.price}
-            abroad={country !== null && !isHomeCountry(country)}
-            dialCountry={dialCountryFor(country)}
           />
           <p className="text-ink-faint mt-6 flex items-start gap-2 text-xs leading-relaxed">
             <IconBouclier size={16} className="mt-px shrink-0" />

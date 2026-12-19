@@ -17,8 +17,7 @@ import { Icon } from "@/components/icons/icon-by-key";
 import { IconCoche, IconFleche, IconWhatsapp } from "@/components/icons";
 import { discountPercent, isProductAvailable } from "@/lib/catalog";
 import { getProduct } from "@/lib/catalog/live";
-import { getVisitorCountry, isHomeCountry } from "@/lib/geo";
-import { dialCountryFor } from "@/lib/phone";
+import { getVisitorCountry } from "@/lib/geo";
 import { formatPrice } from "@/lib/format";
 import { productParams } from "@/lib/meta-pixel";
 import { SITE, whatsappLink } from "@/lib/site";
@@ -27,7 +26,6 @@ import { dayOf } from "@/lib/availability/rules";
 import { MAX_KEY_QUANTITY } from "@/lib/validations/order";
 import {
   BOX,
-  DIASPORA,
   EXCEL,
   FINAL,
   FORM,
@@ -77,8 +75,8 @@ export async function generateMetadata(): Promise<Metadata> {
     title: product.seo.title,
     description: product.seo.description,
     alternates: { canonical: KEY_PATH },
-    // Livrée au Burkina Faso : un visiteur étranger la voit et peut commander pour un proche par ce
-    // lien, mais les moteurs de recherche ne l'indexent pas hors du Burkina.
+    // Livrée au Burkina Faso : la page s'ouvre et se commande par son lien depuis n'importe où, mais
+    // les moteurs de recherche ne l'indexent pas hors du Burkina.
     robots: abroad ? { index: false, follow: false } : undefined,
     openGraph: {
       title: product.seo.title,
@@ -142,10 +140,6 @@ export default async function KeyLandingPage() {
   const product = await getProduct(KEY_SLUG);
   if (!product) notFound();
 
-  // La page et son formulaire sont ouverts à tous : un proche à l'étranger paie, on livre au Burkina.
-  const country = await getVisitorCountry();
-  const abroad = country !== null && !isHomeCountry(country);
-  const bullets = abroad ? HERO.bulletsAbroad : HERO.bullets;
   const bounds = deliveryBounds(dayOf(new Date()));
   const percent = discountPercent(product);
   const saving = product.compareAtPrice
@@ -203,13 +197,6 @@ export default async function KeyLandingPage() {
                 {fr(HERO.eyebrow)}
               </p>
 
-              {abroad ? (
-                <p className="max-w-xl rounded-xl border border-white/25 bg-white/10 px-4 py-3 text-sm leading-relaxed text-white">
-                  <span className="font-semibold">{fr(DIASPORA.title)}</span>{" "}
-                  {fr(DIASPORA.text)}
-                </p>
-              ) : null}
-
               <h1 className="text-[1.75rem] text-white sm:text-[2.25rem] lg:text-[2.75rem]">
                 {fr(HERO.title)}
               </h1>
@@ -256,7 +243,7 @@ export default async function KeyLandingPage() {
                   </Link>
                 </Button>
                 <ul className="text-ink-soft mt-4 flex flex-col gap-2 text-sm">
-                  {bullets.map((line) => (
+                  {HERO.bullets.map((line) => (
                     <li key={line} className="flex items-start gap-2.5">
                       <Check />
                       <span className="min-w-0">{fr(line)}</span>
@@ -597,7 +584,7 @@ export default async function KeyLandingPage() {
               </div>
               <ul className="border-line mt-5 flex flex-col gap-2.5 border-t pt-5 text-sm">
                 {[
-                  ...bullets,
+                  ...HERO.bullets,
                   "Une vraie personne vous répond sur WhatsApp",
                 ].map((line) => (
                   <li key={line} className="flex items-start gap-2.5">
@@ -616,8 +603,6 @@ export default async function KeyLandingPage() {
                 cities={BF_CITIES}
                 submitLabel={fr(FORM.submit)}
                 legal={fr(FORM.legal)}
-                abroad={abroad}
-                dialCountry={dialCountryFor(country)}
               />
             </div>
           </div>

@@ -7,9 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { PhoneInput } from "@/components/ui/phone-input";
 import { Select } from "@/components/ui/select";
-import type { AfricanCountry } from "@/lib/phone";
 import { formatPrice } from "@/lib/format";
 import { MAX_KEY_QUANTITY } from "@/lib/validations/order";
 import { suggestEmail } from "@/lib/checkout/rules";
@@ -64,9 +62,7 @@ type Buyer = {
 /**
  * Formulaire de commande, SANS compte obligatoire : nom, email (où part le
  * lien d'accès) et téléphone. Un visiteur connecté voit ses informations
- * déjà remplies. Pour une clé USB, il demande en plus l'adresse de livraison, et
- * le nom et le numéro burkinabè de la personne qui la reçoit quand on commande
- * pour un proche (obligatoire avec un numéro étranger).
+ * déjà remplies. Pour une clé USB, il demande en plus l'adresse de livraison.
  */
 export function OrderForm({
   productSlug,
@@ -74,12 +70,7 @@ export function OrderForm({
   phoneRequired,
   buyer,
   unitPrice,
-  abroad = false,
-  dialCountry,
 }: {
-  /** Visiteur hors du Burkina Faso, et indicatif de son pays. */
-  abroad?: boolean;
-  dialCountry?: AfricanCountry;
   productSlug: string;
   needsShipping: boolean;
   /** Le téléphone est indispensable (clé, remise manuelle) ou facultatif. */
@@ -94,12 +85,6 @@ export function OrderForm({
   );
   const [quantity, setQuantity] = useState(1);
   const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState(buyer.phone ?? "");
-  const [forRelative, setForRelative] = useState(false);
-  // Un indicatif seul (pays choisi, rien saisi) n'est pas un numéro.
-  const sentPhone = /^\+\d{1,3}$/.test(phone) ? "" : phone;
-  const foreign = sentPhone === "" ? abroad : !sentPhone.startsWith("+226");
-  const relative = needsShipping && (foreign || forRelative);
   const signedIn = Boolean(buyer.email);
   const hint = signedIn ? null : suggestEmail(email);
   const errors = state?.fieldErrors;
@@ -128,7 +113,7 @@ export function OrderForm({
           )}
         </p>
 
-        <div className="grid grid-cols-1 gap-5">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="name">Nom complet</Label>
             <Input
@@ -147,16 +132,17 @@ export function OrderForm({
               Téléphone (WhatsApp)
               {phoneRequired ? "" : " — facultatif"}
             </Label>
-            <PhoneInput
+            <Input
               id="phone"
-              value={phone}
-              onChange={setPhone}
-              defaultCountry={dialCountry}
-              otherLabel="Autre"
+              name="phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              defaultValue={buyer.phone}
+              placeholder="+226 XX XX XX XX"
               required={phoneRequired}
               aria-invalid={Boolean(errors?.phone)}
             />
-            <input type="hidden" name="phone" value={sentPhone} />
             <FieldError message={errors?.phone?.[0]} />
           </div>
         </div>
@@ -204,77 +190,12 @@ export function OrderForm({
       {needsShipping ? (
         <fieldset className="flex min-w-0 flex-col gap-5">
           <legend className="font-display text-ink mb-1 text-[1.25rem] leading-tight">
-            {relative
-              ? "Où devons-nous livrer la clé ?"
-              : "Où devons-nous vous livrer ?"}
+            Où devons-nous vous livrer ?
           </legend>
           <p className="text-ink-soft text-sm leading-relaxed">
-            La livraison est gratuite, au Burkina Faso uniquement. Ces
-            informations servent seulement à remettre la clé.
+            La livraison est gratuite. Ces informations servent uniquement à
+            vous remettre votre clé.
           </p>
-
-          {foreign ? (
-            <p className="border-brand bg-brand-50 text-ink rounded-lg border px-4 py-3 text-sm leading-relaxed">
-              Vous commandez depuis l&apos;étranger : indiquez qui reçoit la clé
-              au Burkina Faso, puis payez en ligne.
-              <input type="hidden" name="forWhom" value="relative" />
-            </p>
-          ) : (
-            <label className="text-ink flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-              <input
-                type="checkbox"
-                name="forWhom"
-                value="relative"
-                checked={forRelative}
-                onChange={(event) => setForRelative(event.target.checked)}
-                className="accent-brand size-4"
-              />
-              Je commande pour un proche
-            </label>
-          )}
-
-          {relative ? (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="recipientName">
-                  Nom de la personne qui reçoit
-                </Label>
-                <Input
-                  id="recipientName"
-                  name="recipientName"
-                  autoComplete="off"
-                  required
-                  maxLength={80}
-                  aria-invalid={Boolean(errors?.recipientName)}
-                />
-                <FieldError message={errors?.recipientName?.[0]} />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="recipientPhone">Son numéro au Burkina</Label>
-                <div className="flex min-w-0 gap-2">
-                  <span
-                    aria-hidden
-                    className="border-line-strong bg-paper-raised text-ink-soft flex min-h-11 shrink-0 items-center rounded-md border px-3 text-sm font-medium"
-                  >
-                    +226
-                  </span>
-                  <Input
-                    id="recipientPhone"
-                    name="recipientPhone"
-                    type="tel"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    placeholder="70 12 34 56"
-                    required
-                    maxLength={20}
-                    className="min-w-0"
-                    aria-invalid={Boolean(errors?.recipientPhone)}
-                  />
-                </div>
-                <FieldError message={errors?.recipientPhone?.[0]} />
-              </div>
-            </div>
-          ) : null}
 
           <div className="flex flex-col gap-1.5 sm:max-w-xs">
             <Label htmlFor="city">Ville</Label>
