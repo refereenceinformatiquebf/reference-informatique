@@ -39,6 +39,10 @@ function splitValue(value: string): { country: AfricanCountry; local: string } {
  * « +226 70000000 » — remplace un champ téléphone libre : le pays du client
  * se déduit ensuite de ce numéro (voir lib/phone.ts countryFromPhone),
  * jamais d'un champ « Pays » séparé qui pourrait le contredire.
+ *
+ * Mise en page : le pays sur toute la largeur du champ, puis le numéro avec son
+ * indicatif affiché devant. Un sélecteur étroit à côté du numéro coupait les noms
+ * (« Burkina », « Congo-B »…) : le client doit lire le nom complet de son pays.
  */
 export function PhoneInput({
   id,
@@ -67,7 +71,7 @@ export function PhoneInput({
   };
 
   return (
-    <div className="flex min-w-0 gap-2">
+    <div className="grid min-w-0 grid-cols-1 gap-2">
       <Select
         value={country}
         onChange={(event) => {
@@ -76,7 +80,6 @@ export function PhoneInput({
           emit(next, local);
         }}
         aria-label="Indicatif du pays"
-        className="w-[128px] shrink-0 sm:w-[168px]"
       >
         {DIAL_OPTIONS.map((opt) => (
           <option key={opt.value} value={opt.value}>
@@ -84,27 +87,41 @@ export function PhoneInput({
           </option>
         ))}
       </Select>
-      <input
-        id={id}
-        type="tel"
-        inputMode="tel"
-        autoComplete="tel"
-        value={local}
-        onChange={(event) => {
-          // Un numéro collé ou retapé avec son indicatif (+226…, 00226…, 226…)
-          // ne doit pas recevoir l'indicatif du sélecteur une seconde fois.
-          const parsed = parseTypedPhone(country, event.target.value);
-          setCountry(parsed.country);
-          setLocal(parsed.local);
-          emit(parsed.country, parsed.local);
-        }}
-        placeholder={
-          placeholder ?? (dialCode ? "70 00 00 00" : "Ex. +33 6 12 34 56 78")
-        }
-        required={required}
-        aria-invalid={ariaInvalid}
-        className={cn(fieldClasses, "min-w-0 flex-1")}
-      />
+      <div className="relative min-w-0">
+        {dialCode ? (
+          <span
+            aria-hidden
+            className="text-ink-soft pointer-events-none absolute inset-y-0 left-3 flex items-center text-base font-medium"
+          >
+            {dialCode}
+          </span>
+        ) : null}
+        <input
+          id={id}
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          value={local}
+          onChange={(event) => {
+            // Un numéro collé ou retapé avec son indicatif (+226…, 00226…, 226…)
+            // ne doit pas recevoir l'indicatif du sélecteur une seconde fois.
+            const parsed = parseTypedPhone(country, event.target.value);
+            setCountry(parsed.country);
+            setLocal(parsed.local);
+            emit(parsed.country, parsed.local);
+          }}
+          placeholder={
+            placeholder ?? (dialCode ? "70 00 00 00" : "Ex. +33 6 12 34 56 78")
+          }
+          required={required}
+          aria-invalid={ariaInvalid}
+          className={cn(
+            fieldClasses,
+            "w-full min-w-0",
+            dialCode ? "pl-16" : "",
+          )}
+        />
+      </div>
     </div>
   );
 }

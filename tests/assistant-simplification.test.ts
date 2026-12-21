@@ -194,8 +194,11 @@ describe("formulaire des clients WhatsApp (lecture du code)", () => {
     assert.match(form, /Note \(facultative\)/);
   });
 
-  it("le champ partagé du site n'a pas été touché par cette simplification", () => {
+  it("le champ partagé du site affiche le nom entier du pays : pays au-dessus du numéro, indicatif devant", () => {
     const shared = read("components/ui/phone-input.tsx");
-    assert.match(shared, /className="w-\[128px\] shrink-0 sm:w-\[168px\]"/);
+    assert.match(shared, /aria-label="Indicatif du pays"/);
+    assert.match(shared, /grid min-w-0 grid-cols-1/);
+    assert.doesNotMatch(shared, /w-\[128px\]|sm:w-\[168px\]/);
+    assert.match(shared, /pl-16/);
   });
 });
