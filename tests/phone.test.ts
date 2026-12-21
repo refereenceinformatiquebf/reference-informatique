@@ -7,7 +7,10 @@ import "./setup";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  AFRICAN_COUNTRIES,
+  PHONE_DIAL_CODES,
   canonicalPhone,
+  countryFromPhone,
   displayPhone,
   parseTypedPhone,
   whatsappDigits,
@@ -168,5 +171,113 @@ describe("saisie dans le champ numéro", () => {
       country: "Autre",
       local: "+33612345678",
     });
+  });
+});
+
+describe("pays du sélecteur d'indicatif", () => {
+  const index = (name: (typeof AFRICAN_COUNTRIES)[number]) =>
+    AFRICAN_COUNTRIES.indexOf(name);
+
+  it("garde le Burkina en tête, « Autre » en dernier et le Niger juste avant", () => {
+    assert.equal(AFRICAN_COUNTRIES[0], "Burkina Faso");
+    assert.equal(AFRICAN_COUNTRIES.at(-1), "Autre");
+    assert.equal(AFRICAN_COUNTRIES.at(-2), "Niger");
+  });
+
+  it("monte le Cameroun puis le Bénin avant le Mali", () => {
+    assert.ok(index("Cameroun") < index("Bénin"));
+    assert.ok(index("Bénin") < index("Mali"));
+    assert.ok(index("Cameroun") < index("Niger"));
+  });
+
+  it("propose la Guinée, le Congo-Brazzaville, le Gabon et la RD Congo", () => {
+    assert.equal(PHONE_DIAL_CODES["Guinée"], "+224");
+    assert.equal(PHONE_DIAL_CODES["Congo-Brazzaville"], "+242");
+    assert.equal(PHONE_DIAL_CODES["Gabon"], "+241");
+    assert.equal(PHONE_DIAL_CODES["RD Congo"], "+243");
+    for (const name of ["Congo-Brazzaville", "Gabon", "RD Congo"] as const) {
+      assert.ok(index(name) > index("Guinée") && index(name) < index("Niger"));
+    }
+  });
+
+  it("n'a aucun doublon, ni de pays ni d'indicatif", () => {
+    assert.equal(new Set(AFRICAN_COUNTRIES).size, AFRICAN_COUNTRIES.length);
+    const codes = Object.values(PHONE_DIAL_CODES);
+    assert.equal(new Set(codes).size, codes.length);
+  });
+
+  it("reconnaît le pays depuis le numéro rangé", () => {
+    assert.equal(countryFromPhone("+242 061234567"), "Congo-Brazzaville");
+    assert.equal(countryFromPhone("+241 06123456"), "Gabon");
+    assert.equal(countryFromPhone("+243 812345678"), "RD Congo");
+    assert.equal(countryFromPhone("+224 621234567"), "Guinée");
+    assert.equal(countryFromPhone("+237 677123456"), "Cameroun");
+    assert.equal(countryFromPhone("+33 612345678"), "Autre");
+    assert.equal(countryFromPhone(""), null);
+  });
+
+  it("bascule le sélecteur sur un indicatif retapé des nouveaux pays", () => {
+    assert.deepEqual(parseTypedPhone("Burkina Faso", "+242 06 123 45 67"), {
+      country: "Congo-Brazzaville",
+      local: "061234567",
+    });
+    assert.deepEqual(parseTypedPhone("Burkina Faso", "00241 06 12 34 56"), {
+      country: "Gabon",
+      local: "06123456",
+    });
+    assert.deepEqual(parseTypedPhone("Mali", "+224 621 23 45 67"), {
+      country: "Guinée",
+      local: "621234567",
+    });
+  });
+
+  it("ne double jamais l'indicatif des nouveaux pays", () => {
+    assert.equal(whatsappDigits("+242 +242 061234567"), "242061234567");
+    assert.equal(whatsappDigits("+224 224 621234567"), "224621234567");
+    assert.equal(canonicalPhone("+242 +242 06 123 45 67"), "+242 061234567");
+  });
+
+  it("complète un numéro sans indicatif avec celui du pays", () => {
+    assert.equal(
+      whatsappDigits("061234567", "Congo-Brazzaville"),
+      "242061234567",
+    );
+    assert.equal(whatsappDigits("621234567", "Guinée"), "224621234567");
+  });
+});
+
+describe("numéros de la RD Congo", () => {
+  it("retire le 0 de tête que WhatsApp refuse après l'indicatif", () => {
+    assert.equal(whatsappDigits("+243 0812345678"), "243812345678");
+    assert.equal(whatsappDigits("+243 812345678"), "243812345678");
+    assert.equal(whatsappDigits("+243 +243 0812345678"), "243812345678");
+    assert.equal(whatsappDigits("00243 0812345678"), "243812345678");
+    assert.equal(whatsappDigits("2430812345678"), "243812345678");
+    assert.equal(whatsappDigits("0812345678", "RD Congo"), "243812345678");
+    assert.equal(whatsappDigits("812345678", "RD Congo"), "243812345678");
+  });
+
+  it("range le numéro sans le 0 de tête, de façon stable", () => {
+    assert.equal(canonicalPhone("+243 0812345678"), "+243 812345678");
+    assert.equal(canonicalPhone("+243 812345678"), "+243 812345678");
+    assert.equal(
+      canonicalPhone(canonicalPhone("+243 0812345678")),
+      "+243 812345678",
+    );
+  });
+
+  it("est appliqué à l'enregistrement d'une commande", () => {
+    const parsed = buyerSchema.parse({
+      name: "Patrick Mbala",
+      email: "patrick@exemple.com",
+      phone: "+243 0812345678",
+    });
+    assert.equal(parsed.phone, "+243 812345678");
+  });
+
+  it("ne touche pas les numéros des autres pays commençant par 0", () => {
+    assert.equal(whatsappDigits("+225 0707070707"), "2250707070707");
+    assert.equal(whatsappDigits("+229 0155123456"), "2290155123456");
+    assert.equal(whatsappDigits("+242 061234567"), "242061234567");
   });
 });

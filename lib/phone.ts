@@ -1,19 +1,24 @@
 /**
- * Indicatifs téléphoniques d'Afrique de l'Ouest — source unique pour
- * PhoneInput (saisie) et countryFromPhone (déduction du pays côté serveur).
- * Burkina Faso en tête : marché principal de Référence Informatique.
+ * Indicatifs téléphoniques d'Afrique de l'Ouest et du Centre — source unique
+ * pour PhoneInput (saisie) et countryFromPhone (déduction du pays côté serveur).
+ * L'ordre est celui du sélecteur : Burkina Faso en tête (marché principal de
+ * Référence Informatique), les pays visés par la publicité ensuite, « Autre »
+ * toujours en dernier.
  */
 export const AFRICAN_COUNTRIES = [
   "Burkina Faso",
   "Côte d'Ivoire",
   "Sénégal",
-  "Mali",
-  "Niger",
-  "Togo",
-  "Bénin",
   "Cameroun",
+  "Bénin",
+  "Mali",
+  "Togo",
   "Guinée",
+  "Congo-Brazzaville",
+  "Gabon",
+  "RD Congo",
   "Mauritanie",
+  "Niger",
   "Autre",
 ] as const;
 
@@ -30,13 +35,17 @@ export const PHONE_DIAL_CODES: Partial<Record<AfricanCountry, string>> = {
   Cameroun: "+237",
   Guinée: "+224",
   Mauritanie: "+222",
+  Gabon: "+241",
+  "Congo-Brazzaville": "+242",
+  "RD Congo": "+243",
 };
 
 /**
  * Longueur maximale d'un numéro local (sans indicatif) en Afrique francophone :
- * 8 chiffres (Burkina, Mali, Niger, Togo), 9 (Sénégal, Cameroun, Guinée),
- * 10 (Côte d'Ivoire, Bénin). Un numéro plus long qui commence par un indicatif
- * connu suivi d'un autre indicatif africain contient donc l'indicatif deux fois.
+ * 10 chiffres (Côte d'Ivoire, Bénin, RD Congo écrit avec son 0 de tête), moins
+ * ailleurs (8 au Burkina, Mali, Niger, Togo ; 9 au Sénégal, Cameroun, Guinée,
+ * Congo-Brazzaville). Un numéro plus long qui commence par un indicatif connu
+ * suivi d'un autre indicatif africain contient donc l'indicatif deux fois.
  */
 const MAX_LOCAL_DIGITS = 10;
 const CODE_LENGTH = 3;
@@ -53,6 +62,15 @@ function startsWithKnownCode(digits: string): boolean {
 /** Indicatif africain à trois chiffres (210 à 299) : ce qu'un client retape à tort. */
 function startsWithAfricanCode(digits: string): boolean {
   return /^2[1-9]\d/.test(digits);
+}
+
+const RD_CONGO_CODE = "243";
+
+/** Numéro de la RD Congo écrit avec son 0 de tête (« 243 081… ») : on le retire. */
+function withoutRdCongoTrunkZero(digits: string): string {
+  return digits.startsWith(`${RD_CONGO_CODE}0`)
+    ? RD_CONGO_CODE + digits.slice(RD_CONGO_CODE.length + 1)
+    : digits;
 }
 
 function dialDigits(country: string | null | undefined): string | null {
@@ -82,7 +100,9 @@ function dedupedDigits(raw: string): string {
   ) {
     digits = digits.slice(CODE_LENGTH);
   }
-  return digits;
+  return hasExplicitCode(raw) || digits.length > MAX_LOCAL_DIGITS
+    ? withoutRdCongoTrunkZero(digits)
+    : digits;
 }
 
 /**
@@ -99,6 +119,9 @@ export function whatsappDigits(
   if (digits.length < 8) return null;
   if (hasExplicitCode(raw) || digits.length > MAX_LOCAL_DIGITS) return digits;
   const code = dialDigits(country) ?? (digits.length === 8 ? "226" : null);
+  if (code === RD_CONGO_CODE) {
+    return `${code}${digits.replace(/^0/, "")}`;
+  }
   return code ? `${code}${digits}` : digits;
 }
 
